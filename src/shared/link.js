@@ -45,8 +45,8 @@ function triesLeft(done) { return tries ? Math.max(0, tries - (done || 0)) : Inf
 function esc(s) { return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
 // groups: [[name, what it scores], ...] for one level. breach: what caps the case at 69.
 function rubricHTML(groups, breach, written) {
-  return `<details class="rubric" style="max-width:760px"><summary style="cursor:pointer;font-weight:600">How this case is scored</summary>
-    <div class="small" style="display:flex;flex-direction:column;gap:8px;margin-top:8px">
+  return `<details class="rubric" style="max-width:760px;border:1px solid var(--line);border-radius:8px;overflow:hidden"><summary>How this case is scored <span aria-hidden="true" style="margin-left:auto;font-weight:400">Show ▾</span></summary>
+    <div class="small" style="display:flex;flex-direction:column;gap:8px;padding:12px 14px">
     <p style="margin:0">Each part below is worth 20 points. Your score is the total as a share of the points possible, out of 100.</p>
     <ul style="margin:0;padding-left:20px;display:grid;gap:4px">${groups.map(([n, w]) => `<li><b>${esc(n)}</b>: ${esc(w)}</li>`).join('')}</ul>
     <p style="margin:0">${esc(breach)} That caps the whole case at 69, whatever else goes right.</p>
