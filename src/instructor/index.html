@@ -1,0 +1,391 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Index Case Instructor Tools</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+<style>
+/* Instructor tools for Index Case. Everything here runs in the instructor's browser:
+   student files are read locally and never uploaded. Tokens match the case picker. */
+:root {
+  --desk: #2F3D4A; --desk-2: #3B4C5C;
+  --win: #FFFFFF; --win-2: #F3F5F7; --win-3: #E9EDF1; --line: #D3DAE0; --line-2: #E8ECEF;
+  --fg: #1B2530; --muted: #4F5D6B; --accent: #1F5FA8; --accent-ink: #FFFFFF; --accent-soft: #EAF1FA;
+  --paper: #FFF6C9; --paper-rule: #E8DB98; --paper-ink: #2A3340;
+  --manila: #E9D9A6; --manila-tab: #DCC98F; --folder-muted: #4A5663; --stamp: #8F2F1E;
+  --desk-ink: #E8EEF3; --desk-muted: #B9C5D0;
+  --font-ui: Inter, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, Menlo, Consolas, monospace;
+  --font-hand: Caveat, 'Comic Sans MS', cursive;
+  --shadow: 0 18px 50px rgba(0,0,0,.35);
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --desk: #121A21; --desk-2: #1B2731; --win: #18222C; --win-2: #1F2B36; --win-3: #26333F; --line: #34434F; --line-2: #2A3743;
+  --fg: #E3EAF0; --muted: #9AA9B6; --accent: #6FA8E8; --accent-ink: #0B1520; --accent-soft: #1C3148;
+  --paper: #3A3520; --paper-rule: #4D4628; --paper-ink: #F2E8B8;
+  --manila: #4A4126; --manila-tab: #5A4F2E; --folder-muted: #D3DBE2; --stamp: #F7AE9F;
+  --desk-ink: #E3EAF0; --desk-muted: #A9B6C2; color-scheme: dark; } }
+:root[data-theme="dark"] {
+  --desk: #121A21; --desk-2: #1B2731; --win: #18222C; --win-2: #1F2B36; --win-3: #26333F; --line: #34434F; --line-2: #2A3743;
+  --fg: #E3EAF0; --muted: #9AA9B6; --accent: #6FA8E8; --accent-ink: #0B1520; --accent-soft: #1C3148;
+  --paper: #3A3520; --paper-rule: #4D4628; --paper-ink: #F2E8B8;
+  --manila: #4A4126; --manila-tab: #5A4F2E; --folder-muted: #D3DBE2; --stamp: #F7AE9F;
+  --desk-ink: #E3EAF0; --desk-muted: #A9B6C2; color-scheme: dark; }
+
+* { box-sizing: border-box; }
+html, body { min-height: 100%; }
+body { margin: 0; background: var(--desk); background-image: radial-gradient(circle at 70% 25%, var(--desk-2) 0, var(--desk) 62%); color: var(--fg); font: 15px/1.5 var(--font-ui); -webkit-font-smoothing: antialiased; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+h1, h2, h3 { margin: 0; line-height: 1.2; text-wrap: balance; }
+p { margin: 0; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.eyebrow { font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+
+.skip { position: absolute; left: 16px; top: -60px; z-index: 30; background: var(--win); color: var(--fg); padding: 10px 14px; border-radius: 8px; font-weight: 600; text-decoration: none; }
+.skip:focus { top: calc(12px + env(safe-area-inset-top, 0px)); }
+
+.stage { display: flex; gap: 24px; align-items: flex-start; padding-block: 24px 40px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); max-width: 1240px; margin: 0 auto; }
+.window { flex: 1 1 auto; min-width: 0; background: var(--win); border-radius: 10px; box-shadow: var(--shadow); overflow: hidden; }
+.titlebar { min-height: 40px; background: var(--win-3); border-bottom: 1px solid var(--line); display: flex; align-items: center; gap: 10px; padding: 0 14px; font-weight: 600; font-size: 13px; }
+.titlebar .dots { display: flex; gap: 6px; } .titlebar .dots span { width: 11px; height: 11px; border-radius: 50%; background: var(--line); }
+.titlebar .right { margin-left: auto; font-weight: 500; color: var(--muted); }
+.wbody { padding: 26px 28px 30px; display: flex; flex-direction: column; gap: 22px; min-width: 0; }
+.intro { display: flex; flex-direction: column; gap: 8px; }
+.intro h1 { font-size: 30px; font-weight: 700; letter-spacing: -.01em; }
+.intro p { color: var(--muted); max-width: 70ch; }
+.stage { display: block; max-width: 1240px; }
+section.panel { border: 1px solid var(--line); border-radius: 10px; padding: 18px 20px; display: flex; flex-direction: column; gap: 12px; background: var(--win); }
+section.panel h2 { font-size: 20px; }
+.row { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: flex-end; }
+label.f { display: flex; flex-direction: column; gap: 4px; font-weight: 600; font-size: 14px; }
+select, input[type=text], input[type=number], textarea { font: inherit; color: var(--fg); background: var(--win); border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; min-height: 40px; }
+input[type=number] { width: 80px; }
+.btn { font: inherit; font-weight: 600; min-height: 40px; padding: 0 14px; border-radius: 8px; border: 1px solid var(--line); background: var(--win-2); color: var(--fg); cursor: pointer; }
+.btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.btn:disabled { opacity: .55; cursor: not-allowed; }
+.small { font-size: 13px; } .muted { color: var(--muted); }
+.note { background: var(--accent-soft); border-radius: 8px; padding: 10px 12px; font-size: 14px; max-width: 80ch; }
+.note.warn { background: #FEF3C7; color: #5C3D00; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .note.warn { background: #3A2E10; color: #F6DFA4; } }
+:root[data-theme="dark"] .note.warn { background: #3A2E10; color: #F6DFA4; }
+.links { display: grid; gap: 8px; }
+.linkrow { display: grid; grid-template-columns: 130px minmax(0, 1fr) auto; gap: 10px; align-items: center; }
+.linkrow code { font-family: var(--font-mono); font-size: 13px; background: var(--win-2); border: 1px solid var(--line-2); border-radius: 6px; padding: 8px 10px; overflow-wrap: anywhere; }
+.drop { border: 2px dashed var(--line); border-radius: 10px; padding: 22px; text-align: center; display: flex; flex-direction: column; gap: 8px; align-items: center; }
+.drop.over { border-color: var(--accent); background: var(--accent-soft); }
+.tablewrap { overflow-x: auto; border: 1px solid var(--line-2); border-radius: 8px; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line-2); vertical-align: top; }
+thead th { background: var(--win-2); font-size: 13px; position: sticky; top: 0; }
+td.n { font-family: var(--font-mono); font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+.flag { display: inline-block; font-size: 12px; font-weight: 600; border-radius: 999px; padding: 1px 8px; margin: 1px 4px 1px 0; background: var(--win-3); }
+.flag.bad { background: #FDE2DD; color: #7A1E10; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .flag.bad { background: #4A1F18; color: #F7C3B8; } }
+:root[data-theme="dark"] .flag.bad { background: #4A1F18; color: #F7C3B8; }
+.answer { border: 1px solid var(--line-2); border-radius: 8px; padding: 12px 14px; display: grid; gap: 8px; }
+.answer blockquote { margin: 0; padding: 8px 12px; border-left: 3px solid var(--accent); background: var(--win-2); white-space: pre-wrap; overflow-wrap: anywhere; }
+.answer .meta { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 13px; color: var(--muted); }
+details > summary { cursor: pointer; font-weight: 600; }
+@media (max-width: 640px) { .linkrow { grid-template-columns: minmax(0, 1fr); } .wbody { padding: 20px 16px 24px; } }
+</style>
+</head>
+<body>
+<div class="stage" style="padding-left:max(16px, env(safe-area-inset-left, 0px));padding-right:max(16px, env(safe-area-inset-right, 0px))">
+<main class="window" aria-labelledby="page-title">
+  <div class="titlebar"><span class="dots" aria-hidden="true"><span></span><span></span><span></span></span><span>Instructor tools · Epidemiology Program</span><span class="right mono">Index Case</span></div>
+  <div class="wbody">
+    <div class="intro">
+      <span class="eyebrow">For instructors</span>
+      <h1 id="page-title">Assign cases and collect results</h1>
+      <p>Make the links you give students, then load the result files they hand in to see every score in one table, check their written answers, and make a gradebook file. Student files are read in this browser and never uploaded anywhere.</p>
+    </div>
+
+    <section class="panel" aria-labelledby="h-links">
+      <h2 id="h-links">1. Make assignment links</h2>
+      <p class="small muted">A link can fix the level so students can’t pick an easier one, give the whole class one shared dataset, and limit how many times a student can finish the case in one browser. A student who clears their browser or switches devices can get around the limit, so treat it as a guide, not a lock.</p>
+      <div class="row">
+        <label class="f">Level<select id="l-level"><option value="">Students choose</option><option value="ug">Undergraduate</option><option value="mph" selected>MPH</option><option value="mha">MHA</option><option value="epi">Epidemiology major</option></select></label>
+        <label class="f">Dataset<select id="l-data"><option value="">Each student gets their own</option><option value="class">Everyone gets the standard one</option><option value="word">Everyone with this link shares one</option></select></label>
+        <label class="f" id="l-word-wrap" hidden>Dataset name<input type="text" id="l-word" maxlength="20" value="section1" spellcheck="false"></label>
+        <label class="f">Finished runs allowed<select id="l-tries"><option value="">No limit</option><option value="1">1</option><option value="2">2</option><option value="3">3</option></select></label>
+      </div>
+      <div class="links" id="links" aria-live="polite"></div>
+      <div class="note warn" id="ms-note"><b>Before you assign Main Street.</b> It is a deliberate-contamination case, modeled on the 1984 salad-bar Salmonella outbreak in The Dalles, Oregon. Students aren’t told that at the start; working it out is the point of the case, and the review says so after they finish. If any of your students would need a heads-up about a case involving intentional harm, give one without naming the twist, for example “this case includes a possible criminal investigation.”</div>
+      <p class="small muted">Own datasets make it harder to share answers, since every student’s counts, ratios and intervals differ. The results file records each student’s dataset and the true values for it, so you can check any answer. Use the standard dataset when you want to work the case together in class.</p>
+    </section>
+
+    <section class="panel" aria-labelledby="h-load">
+      <h2 id="h-load">2. Load student result files</h2>
+      <div class="drop" id="drop">
+        <p>Drop the CSV files students handed in here, or</p>
+        <label class="btn primary" style="display:inline-flex;align-items:center">Choose files<input type="file" id="files" accept=".csv,text/csv" multiple class="sr-only"></label>
+        <p class="small muted" id="load-status" role="status"></p>
+      </div>
+      <div class="row">
+        <label class="f">Which run counts<select id="rule"><option value="first">First finished run</option><option value="best">Best run</option><option value="latest">Latest run</option></select></label>
+        <label class="f">Case<select id="f-case"><option value="">All cases</option></select></label>
+        <label class="f">Assigned level<select id="f-level"><option value="">Any (don’t flag)</option><option value="ug">Undergraduate</option><option value="mph">MPH</option><option value="mha">MHA</option><option value="epi">Epidemiology major</option></select></label>
+        <button class="btn" id="clear" type="button">Clear loaded files</button>
+      </div>
+    </section>
+
+    <section class="panel" aria-labelledby="h-scores" id="scores-panel" hidden>
+      <h2 id="h-scores">3. Scores</h2>
+      <p class="small muted" id="scores-sum"></p>
+      <div class="tablewrap"><table id="scores"><caption class="sr-only">One row per student and case. The score shown is the run picked by the rule above, after any changes you made to written answers.</caption></table></div>
+      <details><summary>What the flags mean</summary><ul class="small" style="margin:8px 0 0;padding-left:20px;display:grid;gap:4px">
+        <li><b>Score doesn’t add up</b>: the score in the file doesn’t match its own part scores. The file may have been edited. Ask for a new download, or replay the case with the student.</li>
+        <li><b>Other level</b>: the run is at a different level from the one you assigned.</li>
+        <li><b>Capped at 69</b>: the student agreed to share people’s names, a confidentiality breach.</li>
+        <li><b>Shared dataset</b>: the run used the standard or a link-shared dataset instead of the student’s own.</li>
+        <li><b>Older file</b>: saved before some columns existed. Scores still work; some details are blank.</li>
+      </ul></details>
+    </section>
+
+    <section class="panel" aria-labelledby="h-written" id="written-panel" hidden>
+      <h2 id="h-written">4. Check written answers</h2>
+      <p class="small muted">The game marks written answers by looking for the points they should cover, so a correct answer worded in an unexpected way can lose points. Read each answer below and change the part score if you disagree. The total updates and your changes are kept in this browser.</p>
+      <div id="written" style="display:grid;gap:12px"></div>
+    </section>
+
+    <section class="panel" aria-labelledby="h-export" id="export-panel" hidden>
+      <h2 id="h-export">5. Make a gradebook file</h2>
+      <p class="small muted">For Canvas, the most reliable route is to export your course gradebook first (Grades, then Export), load that file here, and download it back with a new column for this case filled in. Then import it in Canvas (Grades, then Import). Students are matched by the name or ID they typed when they downloaded their results, against the Student, SIS User ID and SIS Login ID columns. Check the unmatched list before you import. Canvas then asks what the new column is: choose A new assignment and set its points possible. If your course uses grading periods, Canvas can’t make a new assignment from an import, so create it in Canvas first and type its exact name below.</p>
+      <div class="row">
+        <label class="btn" style="display:inline-flex;align-items:center">Load Canvas gradebook export<input type="file" id="gb" accept=".csv,text/csv" class="sr-only"></label>
+        <label class="f">Column name in Canvas<input type="text" id="colname" value="Index Case" maxlength="80"></label>
+        <label class="f">Points possible<input type="number" id="pts" value="100" min="1" max="1000"></label>
+      </div>
+      <p class="small" id="gb-status" role="status"></p>
+      <div class="row"><button class="btn primary" id="dl-gb" type="button">Download gradebook file</button><button class="btn" id="dl-all" type="button">Download all counted runs (full detail)</button></div>
+      <p class="small muted" id="dl-status" role="status"></p>
+    </section>
+
+    <section class="panel" aria-labelledby="h-pilot" id="pilot-panel" hidden>
+      <h2 id="h-pilot">6. How the case went</h2>
+      <p class="small muted">From the time and exit survey columns. Time counts only while the case was open and in use, with long gaps capped at ten minutes.</p>
+      <div id="pilot" style="display:grid;gap:14px"></div>
+    </section>
+  </div>
+</main>
+</div>
+<script>
+(function () {
+'use strict';
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const CASES = [['banquet', 'The Banquet'], ['hotel', 'The Hotel'], ['mainstreet', 'Main Street']];
+const LEVELS = { ug: 'Undergraduate', mph: 'MPH', mha: 'MHA', epi: 'Epidemiology major' };
+const store = { get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} } };
+
+/* ---------- 1. links ---------- */
+function base() { const u = new URL(location.href); u.search = ''; u.hash = ''; return u.href.replace(/instructor\/(index\.html)?$/, ''); }
+function query() {
+  const p = new URLSearchParams(); const lv = $('l-level').value, d = $('l-data').value, t = $('l-tries').value;
+  if (lv) p.set('level', lv);
+  if (d === 'class') p.set('data', 'class');
+  if (d === 'word') p.set('data', ($('l-word').value || 'shared').replace(/[^\w-]/g, '').slice(0, 20) || 'shared');
+  if (t) p.set('tries', t);
+  const s = p.toString(); return s ? '?' + s : '';
+}
+function drawLinks() {
+  $('l-word-wrap').hidden = $('l-data').value !== 'word';
+  const q = query(); const b = base();
+  const rows = [['All three cases', b + q]].concat(CASES.map(([k, n]) => [n, b + k + '/' + q]));
+  $('links').innerHTML = rows.map(([n, u], i) => `<div class="linkrow"><b>${esc(n)}</b><code id="lk${i}">${esc(u)}</code><button class="btn" type="button" data-copy="lk${i}">Copy</button></div>`).join('');
+}
+['l-level', 'l-data', 'l-word', 'l-tries'].forEach(id => { $(id).addEventListener('input', drawLinks); $(id).addEventListener('change', drawLinks); });
+document.addEventListener('click', async e => {
+  const b = e.target.closest('[data-copy]'); if (!b) return;
+  const t = $(b.dataset.copy).textContent;
+  try { await navigator.clipboard.writeText(t); b.textContent = 'Copied'; }
+  catch (err) { const r = document.createRange(); r.selectNodeContents($(b.dataset.copy)); const s = getSelection(); s.removeAllRanges(); s.addRange(r); b.textContent = 'Selected, press Ctrl+C'; }
+  setTimeout(() => { b.textContent = 'Copy'; }, 2500);
+});
+drawLinks();
+
+/* ---------- CSV ---------- */
+function parseCSV(t) {
+  t = String(t).replace(/^﻿/, ''); const rows = []; let row = [], f = '', q = false;
+  for (let i = 0; i < t.length; i++) {
+    const c = t[i];
+    if (q) { if (c === '"') { if (t[i + 1] === '"') { f += '"'; i++; } else q = false; } else f += c; }
+    else if (c === '"') q = true; else if (c === ',') { row.push(f); f = ''; } else if (c === '\r') {} else if (c === '\n') { row.push(f); rows.push(row); row = []; f = ''; } else f += c;
+  }
+  if (f !== '' || row.length) { row.push(f); rows.push(row); }
+  return rows.filter(r => r.length > 1 || (r[0] || '').trim() !== '');
+}
+function cell(v) { v = v == null ? '' : String(v); if (/^[=+\-@\t\r]/.test(v) && !/^-?\d+(\.\d+)?$/.test(v)) v = "'" + v; return /[",\r\n]/.test(v) || /^\s|\s$/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
+function toCSV(rows) { return '﻿' + rows.map(r => r.map(cell).join(',')).join('\r\n') + '\r\n'; }
+const unq = v => String(v || '').replace(/^'(?=[=+\-@])/, '');
+
+/* ---------- 2. loading ---------- */
+const G = ['Case definition (of 20)', 'Descriptive epidemiology (of 20)', 'Measures of association (of 20)', 'Confounding (of 20)', 'Lab and environment (of 20)', 'Interviewing and communication (of 20)', 'Field judgment (of 20)', 'Resources, MHA budget (of 20)', 'Matched design (of 20)', 'Limitations (of 20)', 'Recognizing a deliberate event (of 20)'];
+const WRITTEN = [
+  ['Bottom line (student’s words)', 'Interviewing and communication (of 20)', 'Bottom line for the public'],
+  ['Limitations (student’s words)', 'Limitations (of 20)', 'Limitations section'],
+  ['Written defense of the call (student’s words)', 'Recognizing a deliberate event (of 20)', 'Written defense of the natural-or-deliberate call'],
+  ['What the student told law enforcement', 'Recognizing a deliberate event (of 20)', 'What they told law enforcement'],
+  ['Other notes to the health officer', null, 'Other notes to the health officer']
+];
+let RUNS = store.get('icx-instructor-runs', []);
+const overrides = store.get('icx-instructor-overrides', {});
+function key(r) { return [r['Student name or ID'], r['Case ID'], r['Level code'], r['Dataset'], r['Finished (UTC)'], r['Score (of 100)']].join('|'); }
+function loadText(text, name) {
+  const rows = parseCSV(text); if (rows.length < 2) return { added: 0, bad: name + ' has no rows' };
+  const H = rows[0].map(h => h.trim());
+  if (!H.includes('Score (of 100)') || !H.includes('Case ID')) return { added: 0, bad: name + ' isn’t an Index Case results file' };
+  const have = new Set(RUNS.map(key)); let added = 0;
+  rows.slice(1).forEach(r => { const o = {}; H.forEach((h, i) => { o[h] = unq(r[i] != null ? r[i] : ''); }); o._file = name; if (!have.has(key(o))) { RUNS.push(o); have.add(key(o)); added++; } });
+  return { added };
+}
+async function loadFiles(list) {
+  const msgs = []; let n = 0;
+  for (const f of list) { try { const r = loadText(await f.text(), f.name); n += r.added; if (r.bad) msgs.push(r.bad); } catch (e) { msgs.push(f.name + ' couldn’t be read'); } }
+  store.set('icx-instructor-runs', RUNS);
+  $('load-status').textContent = `${n} new ${n === 1 ? 'run' : 'runs'} loaded, ${RUNS.length} in all.` + (msgs.length ? ' ' + msgs.join('. ') + '.' : '');
+  draw();
+}
+$('files').addEventListener('change', e => loadFiles([...e.target.files]));
+const drop = $('drop');
+['dragenter', 'dragover'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('over'); }));
+['dragleave', 'drop'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove('over'); }));
+drop.addEventListener('drop', e => loadFiles([...e.dataTransfer.files]));
+$('clear').addEventListener('click', () => { RUNS = []; store.set('icx-instructor-runs', RUNS); $('load-status').textContent = 'Cleared.'; draw(); });
+['rule', 'f-case', 'f-level'].forEach(id => $(id).addEventListener('change', draw));
+
+/* ---------- scoring ---------- */
+const num = v => { const x = parseFloat(v); return isFinite(x) ? x : null; };
+function parts(r) { return G.filter(g => r[g] !== undefined && r[g] !== '').map(g => [g, num(r[g])]); }
+function recompute(r, ov) {
+  const p = parts(r); if (!p.length) return null;
+  const sum = p.reduce((a, [g, v]) => a + (ov && ov[g] != null ? ov[g] : v || 0), 0);
+  let t = Math.round(sum / (p.length * 20) * 100);
+  if (r['Capped at 69 for a confidentiality breach'] === 'yes') t = Math.min(t, 69);
+  return t;
+}
+function scoreOf(r) {
+  const ov = overrides[key(r)]; const base = num(r['Score (of 100)']);
+  if (!ov || !Object.keys(ov).length) return base;
+  const before = recompute(r, null), after = recompute(r, ov);
+  return before == null ? base : base + (after - before);
+}
+function flags(r) {
+  const f = []; const re = recompute(r, null); const s = num(r['Score (of 100)']);
+  if (re != null && s != null && Math.abs(re - s) > 1) f.push(['bad', 'Score doesn’t add up']);
+  const want = $('f-level').value; if (want && r['Level code'] && r['Level code'] !== want) f.push(['bad', 'Other level']);
+  if (r['Capped at 69 for a confidentiality breach'] === 'yes') f.push(['', 'Capped at 69']);
+  if (r['Dataset'] && /-2026$|-link-/.test(r['Dataset'])) f.push(['', 'Shared dataset']);
+  if (!('Export format' in r) || !/v4/.test(r['Export format'] || '')) f.push(['', 'Older file']);
+  if (overrides[key(r)] && Object.keys(overrides[key(r)]).length) f.push(['', 'Written answer re-marked']);
+  return f;
+}
+function groups() {
+  const cf = $('f-case').value; const by = {};
+  RUNS.filter(r => !cf || r['Case ID'] === cf).forEach(r => { const k = (r['Student name or ID'] || '(no name)').trim().toLowerCase() + '|' + r['Case ID']; (by[k] = by[k] || []).push(r); });
+  const rule = $('rule').value;
+  return Object.values(by).map(list => {
+    list.sort((a, b) => String(a['Finished (UTC)']).localeCompare(String(b['Finished (UTC)'])));
+    let pick = list[0];
+    if (rule === 'latest') pick = list[list.length - 1];
+    if (rule === 'best') pick = list.reduce((a, b) => (scoreOf(b) || 0) > (scoreOf(a) || 0) ? b : a, list[0]);
+    return { student: (pick['Student name or ID'] || '').trim() || '(no name)', caseId: pick['Case ID'], caseTitle: pick['Case'] || pick['Case ID'], runs: list, pick };
+  }).sort((a, b) => a.student.localeCompare(b.student) || a.caseTitle.localeCompare(b.caseTitle));
+}
+
+/* ---------- 3. table, 4. written answers, 6. pilot ---------- */
+function draw() {
+  const has = RUNS.length > 0;
+  ['scores-panel', 'written-panel', 'export-panel', 'pilot-panel'].forEach(id => { $(id).hidden = !has; });
+  const cs = new Set(RUNS.map(r => r['Case ID'])); const cur = $('f-case').value;
+  $('f-case').innerHTML = '<option value="">All cases</option>' + CASES.filter(([k]) => cs.has(k)).map(([k, n]) => `<option value="${k}" ${k === cur ? 'selected' : ''}>${n}</option>`).join('');
+  if (!has) return;
+  const gs = groups();
+  $('scores-sum').textContent = `${gs.length} ${gs.length === 1 ? 'student and case' : 'student and case pairs'}, from ${RUNS.length} ${RUNS.length === 1 ? 'run' : 'runs'}.`;
+  $('scores').innerHTML = $('scores').querySelector('caption').outerHTML + `<thead><tr><th scope="col">Student</th><th scope="col">Case</th><th scope="col">Level</th><th scope="col" class="n">Score</th><th scope="col" class="n">Runs</th><th scope="col" class="n">Minutes</th><th scope="col">Flags</th></tr></thead><tbody>` +
+    gs.map(g => { const r = g.pick; const s = scoreOf(r); const fl = flags(r).concat(g.runs.some(x => x !== r && flags(x).some(f => f[1] === 'Score doesn’t add up')) ? [['bad', 'Another run doesn’t add up']] : []);
+      return `<tr><th scope="row">${esc(g.student)}</th><td>${esc(g.caseTitle)}</td><td>${esc(r['Level'] || LEVELS[r['Level code']] || '')}</td><td class="n"><b>${s == null ? '' : s}</b></td><td class="n">${g.runs.length}</td><td class="n">${esc(r['Active minutes (gaps over 10 minutes count as 10)'] || r['Minutes played'] || '')}</td><td>${fl.map(([c, t]) => `<span class="flag ${c}">${esc(t)}</span>`).join('') || '<span class="muted small">none</span>'}</td></tr>`; }).join('') + '</tbody>';
+  // written answers
+  const items = [];
+  gs.forEach(g => { const r = g.pick; WRITTEN.forEach(([col, grp, label]) => { const t = (r[col] || '').trim(); if (t) items.push({ g, r, col, grp, label, t }); }); });
+  $('written').innerHTML = items.length ? items.map((it, i) => {
+    const k = key(it.r); const ov = (overrides[k] || {})[it.grp]; const auto = num(it.r[it.grp]);
+    return `<div class="answer"><div class="meta"><b style="color:var(--fg)">${esc(it.g.student)}</b><span>${esc(it.g.caseTitle)}</span><span>${esc(it.r['Level'] || '')}</span><span>${esc(it.label)}</span></div><blockquote>${esc(it.t)}</blockquote>
+      ${it.grp ? `<div class="row" style="align-items:center"><label class="f" style="flex-direction:row;align-items:center;gap:8px;font-weight:500">${esc(it.grp.replace(' (of 20)', ''))}: <input type="number" min="0" max="20" step="1" data-ov="${i}" value="${ov != null ? ov : auto != null ? auto : ''}" aria-label="${esc(it.grp)} for ${esc(it.g.student)}"> of 20</label><span class="small muted">The game gave ${auto != null ? auto : 'nothing'}. This part also covers other steps, so change it only by what the writing earns.</span>${ov != null ? `<button class="btn" type="button" data-reset="${i}">Use the game’s mark</button>` : ''}</div>` : '<p class="small muted">Not scored. Shown so you can read it.</p>'}</div>`;
+  }).join('') : '<p class="muted">No written answers in the runs that count.</p>';
+  $('written').onchange = e => { const i = e.target.dataset.ov; if (i == null) return; const it = items[+i]; let v = Math.round(Number(e.target.value)); if (!isFinite(v)) return; v = Math.max(0, Math.min(20, v)); const k = key(it.r); overrides[k] = overrides[k] || {}; if (v === num(it.r[it.grp])) delete overrides[k][it.grp]; else overrides[k][it.grp] = v; store.set('icx-instructor-overrides', overrides); draw(); };
+  $('written').onclick = e => { const i = e.target.dataset.reset; if (i == null) return; const it = items[+i]; const k = key(it.r); if (overrides[k]) delete overrides[k][it.grp]; store.set('icx-instructor-overrides', overrides); draw(); };
+  drawPilot(gs);
+}
+function drawPilot(gs) {
+  const by = {};
+  gs.forEach(g => { const r = g.pick; const k = g.caseTitle + ' · ' + (r['Level'] || ''); (by[k] = by[k] || []).push(r); });
+  const med = a => { const s = a.filter(x => x != null).sort((x, y) => x - y); if (!s.length) return null; const m = Math.floor(s.length / 2); return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
+  $('pilot').innerHTML = Object.entries(by).map(([k, rs]) => {
+    const mins = rs.map(r => num(r['Active minutes (gaps over 10 minutes count as 10)']) ?? num(r['Minutes played']));
+    const diff = rs.map(r => num(r['Exit survey: how hard (1 easy to 5 very hard)'])).filter(x => x != null);
+    const stuck = {}; rs.forEach(r => { const s = r['Exit survey: stuck longest at']; if (s) stuck[s] = (stuck[s] || 0) + 1; });
+    const apps = {}; rs.forEach(r => String(r['Minutes in each app'] || '').split('; ').forEach(p => { const m = p.match(/^(.*) ([\d.]+)$/); if (m) (apps[m[1]] = apps[m[1]] || []).push(+m[2]); }));
+    const comments = rs.map(r => r['Exit survey: confusing or broken (student’s words)']).filter(Boolean);
+    const md = med(mins);
+    return `<div class="answer"><b>${esc(k)}</b><div class="meta"><span>${rs.length} ${rs.length === 1 ? 'student' : 'students'}</span><span>Median time ${md == null ? 'not recorded' : md + ' min'}</span><span>${diff.length ? `Median difficulty ${med(diff)} of 5 (${diff.length} answered)` : 'No difficulty answers yet'}</span></div>
+      ${Object.keys(apps).length ? `<p class="small">Median minutes per app: ${Object.entries(apps).map(([a, v]) => `${esc(a)} ${med(v)}`).join(' · ')}</p>` : ''}
+      ${Object.keys(stuck).length ? `<p class="small">Stuck longest at: ${Object.entries(stuck).sort((a, b) => b[1] - a[1]).map(([s, n]) => `${esc(s)} (${n})`).join(', ')}</p>` : ''}
+      ${comments.length ? `<details><summary class="small">${comments.length} ${comments.length === 1 ? 'comment' : 'comments'}</summary><ul class="small" style="margin:6px 0 0;padding-left:20px">${comments.map(c => `<li>${esc(c)}</li>`).join('')}</ul></details>` : ''}</div>`;
+  }).join('');
+}
+
+/* ---------- 5. gradebook ---------- */
+let GB = null;
+$('gb').addEventListener('change', async e => {
+  const f = e.target.files[0]; if (!f) return;
+  try { const rows = parseCSV(await f.text()); if (!rows.length || !rows[0].some(h => /^Student$/i.test(h.trim()))) { $('gb-status').textContent = 'That file doesn’t look like a Canvas gradebook export (no Student column).'; GB = null; return; } GB = rows; $('gb-status').textContent = `Loaded ${f.name}: ${rows.length - 1} rows.`; }
+  catch (err) { $('gb-status').textContent = 'That file couldn’t be read.'; GB = null; }
+});
+const norm = s => String(s || '').normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+function nameKeys(s) { const n = norm(s); const out = new Set([n]); const m = String(s || '').match(/^\s*([^,]+),\s*(.+)$/); if (m) out.add(norm(m[2] + ' ' + m[1])); return out; }
+function download(name, text) {
+  const url = URL.createObjectURL(new Blob([text], { type: 'text/csv;charset=utf-8' }));
+  const a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 4000);
+}
+$('dl-gb').addEventListener('click', () => {
+  const gs = groups(); const col = ($('colname').value || 'Index Case').trim(); const pts = Number($('pts').value) || 100;
+  const byStudent = {}; gs.forEach(g => { const k = norm(g.student); const s = scoreOf(g.pick); if (s == null) return; byStudent[k] = Math.round(s / 100 * pts * 100) / 100; });
+  const day = new Date().toISOString().slice(0, 10);
+  if (GB) {
+    const H = GB[0].map(h => h.trim()); const iS = H.findIndex(h => /^Student$/i.test(h)), iSis = H.findIndex(h => /^SIS User ID$/i.test(h)), iLog = H.findIndex(h => /^SIS Login ID$/i.test(h)), iId = H.findIndex(h => /^ID$/.test(h));
+    const out = [H.concat([col])]; const matched = new Set();
+    GB.slice(1).forEach(r => {
+      const label = (r[iS] || '').trim();
+      if (/points possible/i.test(label)) { out.push(r.concat([String(pts)])); return; }
+      const cands = [...nameKeys(r[iS])].concat([norm(r[iSis]), norm(r[iLog]), norm(r[iId])]).filter(Boolean);
+      const hit = cands.find(c => byStudent[c] != null);
+      if (hit) matched.add(hit);
+      out.push(r.concat([hit ? String(byStudent[hit]) : '']));
+    });
+    const un = Object.keys(byStudent).filter(k => !matched.has(k));
+    download(`IndexCase_gradebook_${day}.csv`, toCSV(out));
+    $('dl-status').textContent = `Filled ${matched.size} of ${Object.keys(byStudent).length} students.` + (un.length ? ` Not matched, so left out: ${un.join(', ')}. Fix their names in the result files or type their scores in Canvas.` : '');
+  } else {
+    const out = [['Student', 'ID', 'SIS User ID', 'SIS Login ID', 'Section', col]].concat(gs.filter(g => scoreOf(g.pick) != null).map(g => [g.student, '', g.student, '', '', String(Math.round(scoreOf(g.pick) / 100 * pts * 100) / 100)]));
+    download(`IndexCase_scores_${day}.csv`, toCSV(out));
+    $('dl-status').textContent = 'Downloaded a plain score list. Canvas needs its own student IDs to import, so for Canvas load your gradebook export first and download again.';
+  }
+});
+$('dl-all').addEventListener('click', () => {
+  const gs = groups(); if (!gs.length) return;
+  const H = Object.keys(gs[0].pick).filter(h => h !== '_file');
+  RUNS.forEach(r => Object.keys(r).forEach(h => { if (h !== '_file' && !H.includes(h)) H.push(h); }));
+  const out = [H.concat(['Counted score (after your changes)', 'Which run counts', 'Flags'])].concat(gs.map(g => H.map(h => g.pick[h] || '').concat([String(scoreOf(g.pick)), $('rule').value, flags(g.pick).map(f => f[1]).join('; ')])));
+  download(`IndexCase_counted_runs_${new Date().toISOString().slice(0, 10)}.csv`, toCSV(out));
+});
+draw();
+if (RUNS.length) $('load-status').textContent = `${RUNS.length} ${RUNS.length === 1 ? 'run' : 'runs'} kept from last time in this browser.`;
+})();
+</script>
+</body>
+</html>

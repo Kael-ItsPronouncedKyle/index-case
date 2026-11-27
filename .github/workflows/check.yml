@@ -1,0 +1,25 @@
+name: Check the cases
+# Runs on every push and pull request. The site only changes when main changes, so a red check
+# on a branch means: don't merge it yet.
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install the test library
+        run: npm install --no-save --no-package-lock jsdom@24.1.3
+      - name: Built pages match the source
+        run: |
+          sh build.sh
+          git diff --exit-code -- index.html banquet hotel mainstreet instructor || { echo "The built pages are out of date. Run sh build.sh and commit the result."; exit 1; }
+      - name: Play every case at every level
+        run: node --max-old-space-size=4096 tests/run.js 2

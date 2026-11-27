@@ -78,7 +78,7 @@ function play(level, opts = {}) {
   if (g.q('input[name="verdict"]')) g.check(`input[name="verdict"][value="${good ? 'possible' : 'handlers'}"]`);
   fill('brief.defense', good ? 'One strain turned up at ten unrelated restaurants with no shared supplier, the workers got sick on the same day as their customers or later, and there were two separate waves days apart. We can’t rule out deliberate contamination; matching food samples to a supplier would change my mind.' : 'Probably the food workers again, like the first time. They handled the salad bars at the restaurants.');
   fill('brief.bottom', good ? 'Keep the salad bars closed and throw out what was on them; anyone with diarrhea and fever should see a doctor.' : 'Restaurants should be careful.');
-  if (level === 'epi') fill('brief.limits', good ? 'Controls came from people who ate out in town, and recall of what people ate a week earlier is weak, which could bias the odds ratio toward 1. Few cases at some restaurants make the estimates unstable, and the second wave may be undercounted.' : 'People forget what they ate at a restaurant a week later.');
+  if (level === 'epi') fill('brief.limits', good ? 'Controls came from people who ate out in town, and recall of what people ate a week earlier is weak, which could bias the odds ratio toward 1. Few cases at some restaurants make the estimates unstable, and the second wave may be undercounted.' : 'People forget what they ate at a restaurant a week later, so some answers are guesses.');
   g.act('sendbrief'); assert(S().brief.sent, 'briefing sent: ' + (g.q('#toast') || {}).textContent);
   g.act('mail', { id: 'm8' }); g.check(`input[name="push"][value="${good ? 'a' : 'c'}"]`); g.act('push');
   answerTraps(g, pick, log);

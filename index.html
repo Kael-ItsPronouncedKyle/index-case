@@ -162,6 +162,7 @@ p { margin: 0; }
         </li>
       </ul>
 
+      <p class="footnote" id="link-note" hidden></p>
       <p class="footnote">Each case keeps your progress and first score at each level in that browser. If you play on a different device or clear your browser data, you start fresh. The people, places and numbers in every case are made up for teaching.</p>
     </div>
   </main>
@@ -187,3 +188,16 @@ p { margin: 0; }
     </section>
   </aside>
 </div>
+<script>
+/* Carry an instructor's link settings (level, data, tries) from this page into each case. */
+(function () {
+  var q; try { q = new URLSearchParams(location.search); } catch (e) { return; }
+  var keep = new URLSearchParams(); ['level', 'data', 'tries'].forEach(function (k) { var v = q.get(k); if (v) keep.set(k, v.slice(0, 40)); });
+  var s = keep.toString(); if (!s) return;
+  document.querySelectorAll('a.open').forEach(function (a) { a.setAttribute('href', a.getAttribute('href').split('?')[0] + '?' + s); });
+  var names = { ug: 'Undergraduate', mph: 'MPH', mha: 'MHA', epi: 'Epidemiology major' };
+  var lv = names[(keep.get('level') || '').toLowerCase()];
+  var n = document.getElementById('link-note');
+  if (n && lv) { n.textContent = 'Your instructor set these cases to the ' + lv + ' level.'; n.hidden = false; }
+})();
+</script>
