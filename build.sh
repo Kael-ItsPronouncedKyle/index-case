@@ -1,0 +1,21 @@
+#!/bin/sh
+# Rebuild the published pages from src/. Run from anywhere: sh build.sh
+#   banquet/index.html    = doc-start + head.html + engine.js + shared/*.js + app.js
+#   hotel/index.html      = doc-start + hotel/hotel-head.html + engine.js + hotel/hotel-engine.js + shared/*.js + hotel/hotel.js
+#   mainstreet/index.html = doc-start + mainstreet/ms-head.html + engine.js + mainstreet/ms-engine.js + shared/*.js + mainstreet/mainstreet.js
+#   index.html            = src/picker/index.html
+#   instructor/index.html = src/instructor/index.html
+set -e
+cd "$(dirname "$0")"
+S=src
+shared() { for f in $S/shared/export.js $S/shared/link.js $S/shared/pilot.js; do if [ -f "$f" ]; then cat "$f"; echo; fi; done; }
+page() { # $1 out, $2 head, $3 case engine (optional), $4 case app
+  mkdir -p "$(dirname "$1")"
+  { cat $S/doc-start.html; cat "$2"; echo '<script>'; cat $S/engine.js; echo; if [ -n "$3" ]; then cat "$3"; echo; fi; shared; cat "$4"; echo '</script>'; } > "$1"
+}
+page banquet/index.html $S/head.html "" $S/app.js
+page hotel/index.html $S/hotel/hotel-head.html $S/hotel/hotel-engine.js $S/hotel/hotel.js
+page mainstreet/index.html $S/mainstreet/ms-head.html $S/mainstreet/ms-engine.js $S/mainstreet/mainstreet.js
+cp $S/picker/index.html index.html
+if [ -f $S/instructor/index.html ]; then mkdir -p instructor; cp $S/instructor/index.html instructor/index.html; fi
+echo built
