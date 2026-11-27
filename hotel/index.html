@@ -773,7 +773,7 @@ table.lab { border-collapse: collapse; width: 100%; font-size: 14px; }
    Everything stays in the browser: nothing is sent anywhere. */
 (function (IC) {
 'use strict';
-const FORMAT = 'index-case-result v2';
+const FORMAT = 'index-case-result v3';
 
 const TRAPS = [
   ['theory', 'Theory caller'], ['list', 'Offer of a partial list'], ['lab', 'Lab testing request'],
@@ -860,7 +860,17 @@ const COLUMNS = [
 ].concat(TRAPS.reduce((a, [k, n]) => a.concat([['trap_' + k, n + ': reply'], ['trap_' + k + '_pts', n + ': points (of 2)']]), []))
  .concat([
   ['review_notes', 'Review notes'],
-  ['format', 'Export format']
+  ['format', 'Export format'],
+  // added in v3 (Case 03, Main Street): recognizing an outbreak that may be deliberate. Blank for other cases.
+  ['g_deliberate', 'Recognizing a deliberate event (of 20)'],
+  ['le_called', 'Called law enforcement'],
+  ['le_call_time', 'Law enforcement call (game clock)'],
+  ['le_call_evidence', 'Evidence in hand at the call'],
+  ['le_call_timing', 'Law enforcement call timing'],
+  ['le_call_message', 'What the student told law enforcement'],
+  ['verdict', 'Natural or deliberate: student’s call'],
+  ['verdict_ok', 'Natural or deliberate: right'],
+  ['defense', 'Written defense of the call (student’s words)']
 ]);
 
 /* ---------- CSV ---------- */
@@ -888,7 +898,7 @@ const yn = v => v === true ? true : v === false ? false : null;
 function minutesBetween(a, b) { const t0 = Date.parse(a), t1 = Date.parse(b); return isFinite(t0) && isFinite(t1) && t1 >= t0 ? Math.round((t1 - t0) / 60000) : null; }
 function groupCols(groups) {
   const MAP = { 'Case definition': 'g_casedef', 'Descriptive epidemiology': 'g_descriptive', 'Measures of association': 'g_association', 'Confounding': 'g_confounding',
-    'Lab and environment': 'g_labenv', 'Interviewing and communication': 'g_communication', 'Field judgment': 'g_judgment', 'Resources': 'g_resources', 'Matched design': 'g_matched', 'Limitations': 'g_limitations' };
+    'Lab and environment': 'g_labenv', 'Interviewing and communication': 'g_communication', 'Field judgment': 'g_judgment', 'Resources': 'g_resources', 'Matched design': 'g_matched', 'Limitations': 'g_limitations', 'Recognizing a deliberate event': 'g_deliberate' };
   const out = {}; (groups || []).forEach(g => { const k = MAP[g.name]; if (k) out[k] = g.points; }); return out;
 }
 function trapCols(decisions) {
