@@ -765,7 +765,7 @@ table.lab { border-collapse: collapse; width: 100%; font-size: 14px; }
    Everything stays in the browser: nothing is sent anywhere. */
 (function (IC) {
 'use strict';
-const FORMAT = 'index-case-result v3';
+const FORMAT = 'index-case-result v4';
 
 const TRAPS = [
   ['theory', 'Theory caller'], ['list', 'Offer of a partial list'], ['lab', 'Lab testing request'],
@@ -862,7 +862,15 @@ const COLUMNS = [
   ['le_call_message', 'What the student told law enforcement'],
   ['verdict', 'Natural or deliberate: student’s call'],
   ['verdict_ok', 'Natural or deliberate: right'],
-  ['defense', 'Written defense of the call (student’s words)']
+  ['defense', 'Written defense of the call (student’s words)'],
+  // added in v4 (Nov 27): pilot data and the instructor link settings. Older files simply stop before these.
+  ['time_by_app', 'Minutes in each app'],
+  ['active_minutes', 'Active minutes (gaps over 10 minutes count as 10)'],
+  ['link_level', 'Level set by the instructor link'],
+  ['data_mode', 'Dataset'],
+  ['survey_difficulty', 'Exit survey: how hard (1 easy to 5 very hard)'],
+  ['survey_stuck', 'Exit survey: stuck longest at'],
+  ['survey_comment', 'Exit survey: confusing or broken (student’s words)']
 ]);
 
 /* ---------- CSV ---------- */
@@ -978,6 +986,149 @@ document.addEventListener('click', async e => {
 IC.Export = { FORMAT, COLUMNS, TRAPS, csv, cell, panelHTML, yn, minutesBetween, groupCols, trapCols, numberRuns, fileName };
 })(typeof IC !== 'undefined' ? IC : (window.IC = window.IC || {}));
 
+/* Index Case link settings, shared by every case. Load after export.js.
+   An instructor can set these in the case link, for example banquet/?level=mph&tries=1
+     level=ug|mph|mha|epi   lock the run to one level; the other levels are hidden
+     data=class             everyone gets the case's standard dataset (the old behavior)
+     data=<word>            everyone with this link gets the same dataset, chosen by the word
+     (no data=)             each student gets a dataset of their own, drawn when they start
+     tries=<n>              finished runs allowed at a level in this browser (1 to 20)
+   A link with none of these works exactly as before, except that each student now gets their own dataset.
+   Also here: the scoring rubric students see on the start screen. */
+(function (IC) {
+'use strict';
+const LEVELS = ['ug', 'mph', 'mha', 'epi'];
+const NAMES = { ug: 'Undergraduate', mph: 'MPH', mha: 'MHA', epi: 'Epidemiology major' };
+let q;
+try { q = new URLSearchParams(location.search); } catch (e) { q = new URLSearchParams(''); }
+const rawLevel = (q.get('level') || '').toLowerCase().trim();
+const level = LEVELS.includes(rawLevel) ? rawLevel : null;
+const rawData = (q.get('data') || '').trim().slice(0, 40);
+const data = rawData ? (rawData.toLowerCase() === 'class' ? 'class' : rawData.replace(/[^\w-]/g, '').slice(0, 40) || null) : null;
+const triesN = parseInt(q.get('tries'), 10);
+const tries = isFinite(triesN) && triesN >= 1 && triesN <= 20 ? triesN : null;
+
+function randomWord() {
+  try { const b = new Uint32Array(1); crypto.getRandomValues(b); return b[0].toString(36).slice(0, 6).padStart(6, '0'); }
+  catch (e) { return Math.random().toString(36).slice(2, 8); }
+}
+// The dataset seed for a new run of a case.
+function seed(prefix, standard) {
+  if (data === 'class') return standard;
+  if (data) return prefix + '-link-' + data;
+  return prefix + '-' + randomWord();
+}
+function dataMode() { return data === 'class' ? 'Class (standard dataset)' : data ? 'Shared by link: ' + data : 'Own dataset'; }
+// The query string to carry to another page (the picker passes it on to each case).
+function query() {
+  const p = new URLSearchParams();
+  if (level) p.set('level', level);
+  if (data) p.set('data', data);
+  if (tries) p.set('tries', String(tries));
+  const s = p.toString(); return s ? '?' + s : '';
+}
+function triesLeft(done) { return tries ? Math.max(0, tries - (done || 0)) : Infinity; }
+
+/* ---------- the scoring rubric on the start screen ---------- */
+function esc(s) { return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+// groups: [[name, what it scores], ...] for one level. breach: what caps the case at 69.
+function rubricHTML(groups, breach, written) {
+  return `<details class="rubric" style="max-width:760px"><summary style="cursor:pointer;font-weight:600">How this case is scored</summary>
+    <div class="small" style="display:flex;flex-direction:column;gap:8px;margin-top:8px">
+    <p style="margin:0">Each part below is worth 20 points. Your score is the total as a share of the points possible, out of 100.</p>
+    <ul style="margin:0;padding-left:20px;display:grid;gap:4px">${groups.map(([n, w]) => `<li><b>${esc(n)}</b>: ${esc(w)}</li>`).join('')}</ul>
+    <p style="margin:0">${esc(breach)} That caps the whole case at 69, whatever else goes right.</p>
+    ${written ? `<p style="margin:0">${esc(written)}</p>` : ''}
+    </div></details>`;
+}
+// The note at the top of the start screen when the link sets the level or the number of runs.
+function startNoteHTML(doneAtLevel) {
+  const bits = [];
+  if (level) bits.push(`Your instructor set this case to the ${NAMES[level]} level.`);
+  if (tries) {
+    const left = triesLeft(doneAtLevel);
+    bits.push(left > 0 ? `You can finish it ${tries === 1 ? 'once' : tries + ' times'} in this browser${doneAtLevel ? `, and you have ${left} ${left === 1 ? 'run' : 'runs'} left` : ''}.` : `You’ve used all ${tries} ${tries === 1 ? 'run' : 'runs'} your instructor allowed. Download your results below and hand them in.`);
+  }
+  if (data && data !== 'class') bits.push('Everyone with this link works from the same dataset.');
+  if (data === 'class') bits.push('Everyone in your class works from the same dataset.');
+  return bits.length ? `<p class="note" style="margin:0;max-width:760px" role="note">${esc(bits.join(' '))}</p>` : '';
+}
+
+// A ratio that can't be calculated (an empty cell) is answered with NA. These count as NA.
+function isNA(v) { return /^\s*(na|n\/a|nan|inf|infinity|∞|undefined|not defined|none|-|—)\s*\.?\s*$/i.test(String(v == null ? '' : v)); }
+const NA_NOTE = 'One of these tables has an empty cell, so its ratio can’t be calculated. Type NA for that one.';
+
+IC.Link = { isNA, NA_NOTE, LEVELS, NAMES, level, data, tries, seed, dataMode, query, triesLeft, rubricHTML, startNoteHTML };
+})(typeof IC !== 'undefined' ? IC : (window.IC = window.IC || {}));
+
+/* Index Case pilot data, shared by every case. Load after export.js.
+   1) Time in each app: each case calls IC.Pilot.track(S) whenever it redraws. The time since the last
+      redraw goes to the app that was open. A gap over 10 minutes counts as 10 (the student was away),
+      and time with the tab hidden doesn't count.
+   2) A short exit survey on the debrief. Each case's ICExport.annotate(fields) adds the answers
+      to the run's saved record, so they land in the CSV. Answering is optional.
+   Like everything else, it stays in the browser until the student hands in the file. */
+(function (IC) {
+'use strict';
+const CAP = 10 * 60 * 1000;
+let hiddenAt = null, hiddenTotal = 0;
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) hiddenAt = Date.now();
+  else if (hiddenAt) { hiddenTotal += Date.now() - hiddenAt; hiddenAt = null; }
+});
+function track(S) {
+  if (!S || !S.level || S.scored) { if (S) { S._tApp = null; S._tAt = null; } return; }
+  const t = Date.now();
+  S.time = S.time || {};
+  if (S._tApp && S._tAt) {
+    let d = t - S._tAt - hiddenTotal;
+    if (d > 0) S.time[S._tApp] = (S.time[S._tApp] || 0) + Math.min(d, CAP);
+  }
+  hiddenTotal = 0;
+  S._tApp = S.app; S._tAt = t;
+}
+// CSV fields from the run's state. appNames maps app keys to the names students see.
+function cols(S, appNames) {
+  const t = S.time || {}; const keys = Object.keys(t).filter(k => t[k] > 0);
+  const min = ms => Math.round(ms / 6000) / 10;
+  const total = keys.reduce((a, k) => a + t[k], 0);
+  keys.sort((a, b) => t[b] - t[a]);
+  return {
+    time_by_app: keys.length ? keys.map(k => `${(appNames && appNames[k]) || k} ${min(t[k])}`).join('; ') : null,
+    active_minutes: keys.length ? min(total) : null,
+    link_level: IC.Link && IC.Link.level ? IC.Link.NAMES[IC.Link.level] : null,
+    data_mode: IC.Link ? IC.Link.dataMode() : null,
+    survey_difficulty: S.survey ? S.survey.difficulty || null : null,
+    survey_stuck: S.survey ? S.survey.stuck || null : null,
+    survey_comment: S.survey ? S.survey.comment || null : null
+  };
+}
+function esc(s) { return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+// stuckOptions: [[value, label], ...], the parts of this case.
+function surveyHTML(S, stuckOptions) {
+  const v = S.survey || {};
+  if (v.saved) return `<section class="food" aria-labelledby="pilot-h" style="padding:14px 16px;max-width:760px"><h2 id="pilot-h" style="font-size:17px;margin:0">Thanks for the feedback</h2><p class="small muted" style="margin:4px 0 0">Your answers are in your results file.</p></section>`;
+  const diff = [['1', '1, easy'], ['2', '2'], ['3', '3'], ['4', '4'], ['5', '5, very hard']];
+  return `<section class="food" aria-labelledby="pilot-h" style="padding:16px;display:flex;flex-direction:column;gap:12px;max-width:760px">
+    <div><span class="eyebrow">Optional, about one minute</span><h2 id="pilot-h" style="font-size:17px;margin-top:4px">Three questions about this case</h2>
+    <p class="small muted" style="margin:4px 0 0">Your answers go in your results file and help your instructor see where the case needs work. They don’t change your score.</p></div>
+    <fieldset style="border:0;padding:0;margin:0"><legend style="font-weight:600;font-size:14px;margin-bottom:6px">How hard was it?</legend><div class="row">${diff.map(([k, l]) => `<label class="small" style="display:flex;gap:6px;align-items:center"><input type="radio" name="pilot-diff" value="${k}"${v.difficulty === k ? ' checked' : ''}>${l}</label>`).join('')}</div></fieldset>
+    <label style="display:flex;flex-direction:column;gap:6px;font-weight:600;font-size:14px">Where did you get stuck the longest?<select id="pilot-stuck"><option value="">Choose one</option>${stuckOptions.map(([k, l]) => `<option value="${esc(l)}"${v.stuck === l ? ' selected' : ''}>${esc(l)}</option>`).join('')}<option value="Nowhere"${v.stuck === 'Nowhere' ? ' selected' : ''}>Nowhere in particular</option></select></label>
+    <label style="display:flex;flex-direction:column;gap:6px;font-weight:600;font-size:14px">Was anything confusing or broken?<textarea id="pilot-comment" rows="3" maxlength="600">${esc(v.comment || '')}</textarea></label>
+    <div class="row"><button class="btn" data-act="pilotsave">Save my answers</button></div>
+  </section>`;
+}
+document.addEventListener('click', e => {
+  const el = e.target.closest && e.target.closest('[data-act="pilotsave"]'); if (!el || !window.ICExport || !window.ICExport.annotate) return;
+  const r = document.querySelector('input[name="pilot-diff"]:checked');
+  const s = document.getElementById('pilot-stuck'), c = document.getElementById('pilot-comment');
+  const fields = { difficulty: r ? r.value : '', stuck: s ? s.value : '', comment: c ? c.value.trim().slice(0, 600) : '', saved: true };
+  window.ICExport.annotate(fields);
+});
+
+IC.Pilot = { track, cols, surveyHTML };
+})(typeof IC !== 'undefined' ? IC : (window.IC = window.IC || {}));
+
 (function () {
 'use strict';
 /* Index Case, Case 03: Main Street. On the job build.
@@ -1003,7 +1154,7 @@ const restName = id => (REST.find(r => r.id === id) || { name: '?' }).name;
 
 function fresh(seed) {
   return {
-    v: 1, case: 'mainstreet', seed: seed || 'main-2026', level: null, startedAt: null, dec: {}, app: 'mail', mailOpen: 'm1', read: {},
+    v: 1, case: 'mainstreet', seed: seed || IC.Link.seed('main', 'main-2026'), level: null, startedAt: null, dec: {}, app: 'mail', mailOpen: 'm1', read: {},
     def: { required: [], anyOf: [], minAnyOf: 0, maxHours: 0, exclOther: false },
     defApplied: false, defStats: null, defLockedAt: 0, defRevised: false,
     call: { step: 0, open: null, others: null }, outAdded: false, dupInData: false,
@@ -1024,6 +1175,8 @@ let S;
 try { S = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { S = null; }
 if (window.claude && window.claude.hot && window.claude.hot.data && window.claude.hot.data.S) S = window.claude.hot.data.S;
 if (!S || S.v !== 1 || S.case !== 'mainstreet') S = fresh();
+// A link that sets the level starts a new run if the saved one is at another level (finished runs stay in the record).
+if (IC.Link.level && S.level && S.level !== IC.Link.level) S = fresh();
 if (window.claude && window.claude.hot && window.claude.hot.snapshot) { try { window.claude.hot.snapshot(() => ({ S })); } catch (e) {} }
 
 let D;
@@ -1069,10 +1222,12 @@ function fmtClock(m) { const d = Math.floor(m / 1440), h = Math.floor((m % 1440)
 function caseDay(m) { return Math.floor(m / 1440) + 1; }
 function advance(to) { if (to > S.clock) S.clock = to; }
 function shuffled(arr, salt) { const r = IC.prng(IC.hashSeed(S.seed + '-' + salt)); const a = arr.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
-const f2 = x => isFinite(x) ? x.toFixed(2) : '∞';
+const f2 = x => isFinite(x) ? x.toFixed(2) : x === Infinity ? '∞' : 'not defined';
+const fnum = x => isFinite(x) ? +x.toFixed(2) : null;
+const ci2 = (lo, hi) => isFinite(lo) && isFinite(hi) ? `${f2(lo)} to ${f2(hi)}` : 'not defined';
 function num(v) { if (v === null || v === undefined) return NaN; const s = String(v).replace('%', '').trim(); return s === '' ? NaN : Number(s); }
 function closeP(v, truth) { return Math.abs(num(v) - truth) <= 0.151; }
-function closeR(v, truth) { return isFinite(truth) && Math.abs(num(v) - truth) <= Math.max(0.011, 0.01 * truth); }
+function closeR(v, truth) { if (!isFinite(truth)) return IC.Link.isNA(v); return Math.abs(num(v) - truth) <= Math.max(0.011, 0.01 * truth); }
 const list3 = a => a.join(', ').replace(/, ([^,]*)$/, ' and $1');
 const money = n => '$' + n.toLocaleString('en-US');
 
@@ -1180,17 +1335,37 @@ function sendTrap(id) {
   render();
 }
 
+function rubricGroups(lv) {
+  const g = [
+    ['Case definition', 'how well your definition picks out the outbreak cases'],
+    ['Descriptive epidemiology', 'the pattern on your epi curve and what it means'],
+    ['Measures of association', 'your hand-checked odds ratio, the source you pick and what an odds ratio can tell you' + (lv === 'ug' ? '' : ', plus which confidence intervals exclude 1')],
+    ['Confounding', 'your stratified tables and what you conclude from them' + (lv === 'ug' ? '' : ', including the Mantel-Haenszel ratio')],
+    ['Lab and environment', 'the field checks you order and how you read the lab results'],
+    ['Interviewing and communication', 'how you ask questions on the phone, the recommendations and bottom line in your briefing, your reply to pushback, and getting it in by the deadline'],
+    ['Field judgment', 'how you handle the mail and calls that come in along the way'],
+    ['Your call on the cause', 'what you conclude about how this happened, who you tell and when, and the reasons you write down']
+  ];
+  if (lv === 'mha') g.push(['Resources', 'your budget request']);
+  if (lv === 'epi') g.push(['Limitations', 'the limitations section you write']);
+  return g;
+}
+const RUBRIC_BREACH = 'Agreeing to share the names of sick customers with people who have no need for them is a confidentiality breach.';
+const WRITTEN_NOTE = 'The game marks what you write by the points it covers. Your instructor can look at your words and change that mark.' + (IC.Link.level ? '' : ' The list shows the MPH level. Undergraduate skips the confidence intervals and the adjusted ratio, MHA adds a budget part, and the Epidemiology major level adds a written limitations part' + '' + '.');
 function viewStart() {
   const lv = [['ug', 'Undergraduate', 'Clean data, fewer traps, feedback after each step, formula cards.'],
     ['mph', 'MPH', 'All the traps, a duplicate report, odds ratios with confidence intervals and Mantel-Haenszel. The full review comes at the end.'],
     ['mha', 'MHA', 'The MPH analysis plus a budget request, with more weight on the media, privacy and the cost of getting the call wrong.'],
     ['epi', 'Epidemiology major', 'No hints, you choose what to stratify by, and you write the limitations.']];
-  const tries = attempts();
+  const tries = attempts(); const runsAt = k => (tries[k] || []).length;
+  const shown = lv.filter(([k]) => !IC.Link.level || k === IC.Link.level);
   return win('Case assignments · Epidemiology Program', '', `<div class="wbody">
     <div class="folder" style="max-width:760px"><span class="eyebrow">Case 03 · ${CASE.code}</span><h1 style="font-size:30px;margin:8px 0 6px">Main Street</h1><p style="margin:0;max-width:60ch">A clinic in a small town is seeing dozens of people with Salmonella, and nearly all of them ate out in town in the days before. Something like it happened a couple of weeks ago, and it was written off. Too many people ate at too many places to interview everyone, so this one is a case-control study.</p></div>
-    <h2 style="font-size:18px">Pick your level</h2>
-    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px">${lv.map(([k, n, d]) => `<button class="opt" data-act="level" data-v="${k}" style="flex-direction:column;align-items:flex-start;text-align:left;background:var(--win);color:var(--fg)"><b style="font-size:17px">${n}</b><span class="small muted">${d}</span>${tries[k] && tries[k].length ? `<span class="small muted">First score: ${tries[k][0].score} · ${tries[k].length} ${tries[k].length === 1 ? 'attempt' : 'attempts'}</span>` : ''}</button>`).join('')}</div>
+    ${IC.Link.startNoteHTML(IC.Link.level ? runsAt(IC.Link.level) : 0)}
+    <h2 style="font-size:18px">${IC.Link.level ? 'Your level' : 'Pick your level'}</h2>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px">${shown.map(([k, n, d]) => `<button class="opt" data-act="level" data-v="${k}"${IC.Link.triesLeft(runsAt(k)) <= 0 ? ' disabled aria-disabled="true"' : ''} style="flex-direction:column;align-items:flex-start;text-align:left;background:var(--win);color:var(--fg)"><b style="font-size:17px">${n}</b><span class="small muted">${d}</span>${tries[k] && tries[k].length ? `<span class="small muted">First score: ${tries[k][0].score} · ${tries[k].length} ${tries[k].length === 1 ? 'attempt' : 'attempts'}</span>` : ''}</button>`).join('')}</div>
     <p class="small muted" style="margin:0">Your level stays fixed for this run. Your first score at each level is kept, even if you replay. The town, the restaurants, the people and every number in this case are made up for teaching.</p>
+    ${IC.Link.rubricHTML(rubricGroups(IC.Link.level || 'mph'), RUBRIC_BREACH, WRITTEN_NOTE)}
     ${IC.Export.panelHTML({ compact: true })}</div>`);
 }
 function attempts() { try { return JSON.parse(localStorage.getItem(KEY + '-attempts') || '{}'); } catch (e) { return {}; } }
@@ -1472,7 +1647,8 @@ function viewLab() {
   if (!S.env.sent) {
     env = `<fieldset><legend>Field checks: what should environmental health check at the ten restaurants?</legend><p class="small muted" style="margin:0 0 8px;max-width:66ch">Inspectors can visit all ten today. Results come back about a day after you send the plan.${hint(' Think about what could link ten separate restaurants.')}</p><div class="checks" style="grid-template-columns:repeat(auto-fill,minmax(260px,1fr))">${SITES.map(([k, t]) => `<label><input type="checkbox" data-site="${k}" ${S.env.sites[k] ? 'checked' : ''}>${t}</label>`).join('')}</div><div class="row" style="margin-top:10px"><button class="btn primary" data-act="sendenv">Send the field checks</button><span class="small muted">Writing up the plan takes about 30 minutes of your day.</span></div></fieldset>`;
   } else if (!envPosted()) {
-    env = `<div class="note">Field checks sent ${fmtClock(S.env.sentAt)}. Results are expected about ${fmtClock(S.env.sentAt + ENV_LAG)}.</div>`;
+    const due = S.env.sentAt + ENV_LAG;
+    env = `<div class="note">Field checks sent ${fmtClock(S.env.sentAt)}. Results are expected about ${fmtClock(S.env.sentAt + ENV_LAG)}.</div> ${S.brief.sent ? '' : `<div class="row" style="margin-top:8px"><button class="btn" data-act="envwait">Wait for the results</button><span class="small muted">Moves your clock to ${fmtClock(due)}${due > DUE ? ', after the briefing deadline' : ''}.</span></div>`}`;
   } else {
     const er = SITES.filter(([k]) => S.env.sites[k]).map(([k, t]) => `<tr><td>${t.split(';')[0]}</td><td>${SITE_RESULT[k]}</td></tr>`).join('');
     const s = S.env.sites; const cs = cases();
@@ -1508,6 +1684,7 @@ function viewTables() {
   const hand = `<section class="food" style="padding:16px;display:flex;flex-direction:column;gap:12px"><div><span class="eyebrow">Check one by hand</span><h2 style="font-size:20px;margin-top:4px">Lettuce</h2><p class="muted small" style="margin:4px 0 0;max-width:66ch">The software fills in everything else. Work this row yourself: ${t0.a} of ${t0.a + t0.c} cases ate lettuce in some dish (a = ${t0.a}, c = ${t0.c}); ${t0.b} of ${t0.b + t0.d} controls did (b = ${t0.b}, d = ${t0.d}).</p>
     ${isU() ? '<div class="note"><b>Formula card.</b> Percent exposed = exposed ÷ everyone in that column × 100. Odds ratio = (a × d) ÷ (b × c). In a case-control study you picked how many controls to have, so attack rates don’t mean anything here.</div>' : ''}
     ${ci && !isE() ? '<div class="note"><b>Confidence interval.</b> Woolf method: exp(ln OR ± 1.96 × SE), SE = √(1/a + 1/b + 1/c + 1/d). The calculator has ln, exp and √.</div>' : ''}</div>
+    ${!T.done && (!isFinite(truthExp(HAND).or) || (!isU() && !isFinite(truthExp(HAND).lo + truthExp(HAND).hi))) ? `<p class="note" style="margin:0">With an empty cell in this row, a ratio or its interval can’t be calculated. Type NA where that happens.</p>` : ''}
     <div class="mrow">${isU() ? inp('pc', 'Cases exposed (%)') + inp('pk', 'Controls exposed (%)') : ''}${inp('or', 'Odds ratio')}${ci ? inp('lo', '95% CI, lower') + inp('hi', '95% CI, upper') : ''}</div>
     ${T.msg ? `<div class="note ${T.done ? 'good' : 'warn'}">${T.msg}</div>` : ''}
     ${T.done ? '' : '<div class="row"><button class="btn primary" data-act="checkhand">Check my lettuce row</button></div>'}</section>`;
@@ -1540,6 +1717,7 @@ function viewStrat() {
   const opts = shuffled([['notind', 'Lettuce isn’t a risk on its own. Its crude link came from salad bar users; lettuce on burgers and sandwiches didn’t make people sick.'], ['partial', 'Some of lettuce’s link is confounding, but an association remains after adjusting. Keep it on the list and check it.'], ['both', 'Lettuce is a second source, as important as the salad bar.'], ['barconf', 'The salad bar’s effect is confounded by lettuce.']], 'interp');
   return `<section class="food" style="padding:16px;display:flex;flex-direction:column;gap:14px">${head}
     <div class="row" style="align-items:flex-start;gap:24px">${stratTable(tx.strata[1], 'Ate from the salad bar', 'Ate lettuce')}${stratTable(tx.strata[0], 'Didn’t eat from the salad bar', 'Ate lettuce')}</div>
+    ${[tx.strata[1], tx.strata[0]].some(g => !isFinite(IC.oddsRatio(g).or)) && !s.tablesOk ? `<p class="note" style="margin:0">${IC.Link.NA_NOTE}</p>` : ''}
     <div class="mrow" style="max-width:520px;grid-template-columns:repeat(${isU() ? 2 : 3},minmax(110px,1fr))"><label>Lettuce OR, salad bar users<input type="text" inputmode="decimal" data-bind="strat.or1" value="${esc(s.or1)}" ${ro}></label><label>Lettuce OR, non-users<input type="text" inputmode="decimal" data-bind="strat.or0" value="${esc(s.or0)}" ${ro}></label>${isU() ? '' : `<label>Mantel-Haenszel adjusted OR<input type="text" inputmode="decimal" data-bind="strat.mh" value="${esc(s.mh || '')}" ${ro}></label>`}</div>
     ${s.tablesOk ? `<fieldset><legend>What does that tell you?</legend><div style="display:grid;gap:8px">${opts.map(([v, t]) => `<label class="opt"><input type="radio" name="interp" value="${v}" data-bind="strat.interp" ${s.interp === v ? 'checked' : ''} ${s.done ? 'disabled' : ''}><span>${t}</span></label>`).join('')}</div></fieldset>` : ''}
     ${s.msg ? `<div class="note ${s.done ? (S.pts.interp >= 10 ? 'good' : 'warn') : s.tablesOk ? 'good' : 'warn'}">${s.msg}</div>` : ''}
@@ -1585,7 +1763,7 @@ function viewBrief() {
   const isolN = reportsVisible().filter(p => p.cx === 1 && !p.dup).length;
   const labLine = S.wgsSeen ? ` Sequencing puts isolates from every restaurant in one strain.` : wgsPosted() ? ' Sequencing results are posted but not yet reviewed.' : ' Sequencing results are pending.';
   const envLine = envPosted() && S.env.done ? (S.env.sites.suppliers || S.env.sites.workers ? ` Field checks found ${S.env.sites.suppliers ? 'no supplier or item shared by all ten restaurants' : ''}${S.env.sites.suppliers && S.env.sites.workers ? ', and ' : ''}${S.env.sites.workers ? 'sick food workers whose illness began with or after their customers’' : ''}.` : ' Field checks so far don’t speak to what links the restaurants.') : ' Field check results are pending.';
-  const finding = `Cases had ${f2(f.or)} times the odds of ${vn.toLowerCase()} exposure that controls had${isU() ? '' : ` (95% CI ${f2(f.lo)} to ${f2(f.hi)})`}. ${INTERP_LINE[S.strat.interp]} Stool from ${isolN} patients grew <i>Salmonella</i> Typhimurium.${labLine}${envLine}`;
+  const finding = `Cases had ${f2(f.or)} times the odds of ${vn.toLowerCase()} exposure that controls had${isU() ? '' : ` (95% CI ${ci2(f.lo, f.hi)})`}. ${INTERP_LINE[S.strat.interp]} Stool from ${isolN} patients grew <i>Salmonella</i> Typhimurium.${labLine}${envLine}`;
   const ta = (bind, label, rows) => `<label style="display:flex;flex-direction:column;gap:6px;font-weight:600;font-size:14px">${label}<textarea data-bind="${bind}" rows="${rows || 3}" ${b.sent ? 'readonly' : ''}>${esc(S.brief[bind.split('.')[1]] || '')}</textarea></label>`;
   const on = cs.map(p => p.onsetDay);
   const waveTxt = w ? ` in two bursts, ${dl(w.w1[0])} to ${dl(w.w1[1])} and ${dl(w.w2[0])} to ${dl(w.w2[1])}` : '';
@@ -1667,6 +1845,7 @@ function viewDebrief() {
   if (S.call.open === false) { const fixed = IC.oddsRatio(IC.twoByTwo(pop().map(q => Object.assign({}, q, { bar: q.bar0 !== undefined ? q.bar0 : q.bar })), 'bar')).or; const biased = f2(truthExp('bar').or) !== f2(fixed); notes.push(biased ? `Your leading question went into the field team’s script. Two cases who never went near a salad bar “remembered” it, which moved its odds ratio to ${f2(truthExp('bar').or)}. Without that recall bias it was ${f2(fixed)}.` : 'Your leading question went into the field team’s script, and two cases who never went near a salad bar “remembered” it. Your case definition happened to leave both out, so the numbers didn’t move this time. The script was still biased.'); }
   if (!S.call.others) notes.push('You didn’t ask who else got sick. Three travelers who ate in town and got sick at home never made it into your data.');
   if (S.dupInData) notes.push(`You counted ${D.dup.first} ${D.dup.last} twice, once for the ER and once for the clinic. Same patient, two rows, both in your salad bar column.`);
+  if (S.env.sent && !S.env.done) notes.push('You never added the field results to your case file, so that half of the lab and environment score stayed at zero. When a result matters to your briefing, the lab portal lets you wait for it.');
   if (S.env.sent && !S.env.sites.suppliers) notes.push('Your field checks didn’t trace suppliers. “Nothing links the ten restaurants” is the heart of this case, and only a traceback can show it.');
   if (S.env.sent && !S.env.sites.workers) notes.push('Your field checks skipped the food workers, so the food-handler explanation was never tested.');
   if (S.dec.lab === 'serotype') notes.push('You stopped at serotyping. Without sequencing, “one strain at every restaurant” came after your briefing instead of before it.');
@@ -1696,7 +1875,7 @@ function viewDebrief() {
   const vName = (VERDICT.find(v => v[0] === S.brief.verdict) || ['', '—'])[1].split(':')[0];
   return win('After-action review', 'Case closed', `<div class="wbody" style="display:flex;flex-direction:row;flex-wrap:wrap;gap:24px;align-items:flex-start">
     <div class="folder" style="flex:1 1 320px;min-width:0"><span class="stamp">CLOSED</span><h1 style="font-size:28px;margin:14px 0 10px">Main Street</h1>
-    <dl style="margin:0;display:grid;grid-template-columns:130px minmax(0,1fr);gap:8px 12px"><dt class="muted">Agent</dt><dd style="margin:0"><i>Salmonella</i> Typhimurium, one strain</dd><dt class="muted">Vehicle</dt><dd style="margin:0">Salad bars at ten restaurants</dd><dt class="muted">Cause</dt><dd style="margin:0">Deliberate contamination, established later by law enforcement</dd><dt class="muted">Cases</dt><dd style="margin:0" class="mono">${cases().length} cases · ${controls().length} controls</dd><dt class="muted">Key measure</dt><dd style="margin:0" class="mono">OR ${f2(f.or)} (${f2(f.lo)} to ${f2(f.hi)})</dd><dt class="muted">Lettuce</dt><dd style="margin:0" class="mono">crude ${f2(sx.crudeOr)}, adjusted ${f2(sx.mhOr)}</dd><dt class="muted">Your call</dt><dd style="margin:0">${esc(vName)}</dd><dt class="muted">Law enforcement</dt><dd style="margin:0">${S.le.called ? `Called ${fmtClock(S.le.at)}, ${RATING_TEXT[S.le.rating]}` : 'Never called'}</dd></dl></div>
+    <dl style="margin:0;display:grid;grid-template-columns:130px minmax(0,1fr);gap:8px 12px"><dt class="muted">Agent</dt><dd style="margin:0"><i>Salmonella</i> Typhimurium, one strain</dd><dt class="muted">Vehicle</dt><dd style="margin:0">Salad bars at ten restaurants</dd><dt class="muted">Cause</dt><dd style="margin:0">Deliberate contamination, established later by law enforcement</dd><dt class="muted">Cases</dt><dd style="margin:0" class="mono">${cases().length} cases · ${controls().length} controls</dd><dt class="muted">Key measure</dt><dd style="margin:0" class="mono">OR ${f2(f.or)} (${ci2(f.lo, f.hi)})</dd><dt class="muted">Lettuce</dt><dd style="margin:0" class="mono">crude ${f2(sx.crudeOr)}, adjusted ${f2(sx.mhOr)}</dd><dt class="muted">Your call</dt><dd style="margin:0">${esc(vName)}</dd><dt class="muted">Law enforcement</dt><dd style="margin:0">${S.le.called ? `Called ${fmtClock(S.le.at)}, ${RATING_TEXT[S.le.rating]}` : 'Never called'}</dd></dl></div>
     <div style="flex:2 1 420px;min-width:0;display:flex;flex-direction:column;gap:14px">
     <div class="row" style="justify-content:space-between"><div class="who"><span class="av" style="background:#6B5BA8">SV</span><div><b>Supervisor</b><div class="small muted">Fri 4:30 PM · ${LEVEL_NAMES[S.level] || ''} · attempt ${tries.length}${tries.length > 1 ? `, first score ${tries[0].score}` : ''}</div></div></div><div style="text-align:right"><div class="mono" style="font-size:36px;font-weight:600;line-height:1">${total}</div><div class="small muted">of 100</div></div></div>
     <div>${groups.map(([n, w, v]) => `<div class="skill"><span>${n} <span class="muted small">· ${w}</span></span><span class="bar" aria-hidden="true"><i style="width:${v * 5}%"></i></span><span class="mono" style="text-align:right">${v}/20</span></div>`).join('')}</div>
@@ -1705,7 +1884,8 @@ function viewDebrief() {
     ${S.brief.defense ? `<div class="note"><span class="eyebrow">Your written defense</span><br>${esc(S.brief.defense)}</div>` : ''}
     ${isE() && S.brief.limits ? `<div class="note"><span class="eyebrow">Your limitations section</span><br>${esc(S.brief.limits)}<br><span class="small muted">${limNote()}</span></div>` : ''}
     <div class="note"><span class="eyebrow">What happened next</span><br>In this story, the criminal investigation that followed, not the epidemiology, established that the salad bars had been contaminated on purpose, and by whom. The epidemiologist’s job was to notice that nothing natural explained the pattern, say so plainly to the right people, and keep protecting the town while others did theirs.<br><span class="small muted">Based on a real 1984 outbreak in a small US town. There, investigators first blamed food workers, and the deliberate cause came to light about a year later during a criminal investigation. Harlow Bend, its restaurants, its people and every number here are made up.</span></div>
-    <div class="row"><button class="btn primary" data-act="replay">Replay with a new dataset</button><button class="btn" data-act="restart">Start this case over</button></div>
+    ${IC.Link.triesLeft(tries.length) > 0 ? `<div class="row"><button class="btn primary" data-act="replay">${IC.Link.data ? 'Replay this case' : 'Replay with a new dataset'}</button><button class="btn" data-act="restart">Start this case over</button></div>` : `<p class="small muted" style="margin:0">You’ve used the ${IC.Link.tries === 1 ? 'one run' : IC.Link.tries + ' runs'} your instructor allowed at this level.</p>`}
+    ${IC.Pilot.surveyHTML(S, APPS.map(([k, l]) => [k, l]))}
     ${IC.Export.panelHTML()}</div></div>`);
 }
 function limNote() {
@@ -1730,18 +1910,19 @@ function buildRecord(total, groups, notes, breach) {
       interview: { openQuestion: S.call.open, askedWhoElse: S.call.others },
       epiCurve: { binDays: S.curve.bin, shape: S.curve.shape, meaning: S.curve.meaning },
       environment: { sitesSampled: SITES.filter(([k]) => S.env.sites[k]).map(([k]) => k), sentAt: S.env.sent ? fmtClock(S.env.sentAt) : null, reading: S.env.read || null },
-      caseControl: { handRow: HAND, enteredOR: S.tab.or, enteredLower: S.tab.lo, enteredUpper: S.tab.hi, enteredPctCases: S.tab.pc, enteredPctControls: S.tab.pk, trueOR: +tr.or.toFixed(2), handTries: S.tab.tries, mostLikelySource: S.tab.vehicle, ciExcludes1: EXPOS.filter(([k]) => S.tab.excl[k]).map(([k]) => k), orMeaning: S.tab.mean },
-      confounding: { stratifiedBy: isE() ? S.strat.by : 'bar', enteredOR1: S.strat.or1, enteredOR0: S.strat.or0, enteredMH: S.strat.mh, conclusion: S.strat.interp, trueMH: +truthStrat().mhOr.toFixed(2) },
+      caseControl: { handRow: HAND, enteredOR: S.tab.or, enteredLower: S.tab.lo, enteredUpper: S.tab.hi, enteredPctCases: S.tab.pc, enteredPctControls: S.tab.pk, trueOR: fnum(tr.or), handTries: S.tab.tries, mostLikelySource: S.tab.vehicle, ciExcludes1: EXPOS.filter(([k]) => S.tab.excl[k]).map(([k]) => k), orMeaning: S.tab.mean },
+      confounding: { stratifiedBy: isE() ? S.strat.by : 'bar', enteredOR1: S.strat.or1, enteredOR0: S.strat.or0, enteredMH: S.strat.mh, conclusion: S.strat.interp, trueMH: fnum(truthStrat().mhOr) },
       lawEnforcement: { called: S.le.called, at: S.le.called ? fmtClock(S.le.at) : null, evidence: S.le.evidence.slice(), rating: S.le.called ? S.le.rating : 'never', said: S.le.say || null },
       lab: { request: S.dec.lab || null, sequencingSeen: S.wgsSeen },
       briefing: { recommendations: RECS.filter(([k]) => S.brief.recs[k]).map(([k, t]) => t), budget: S.level === 'mha' ? BUDGET.filter(([k]) => S.brief.budget[k]).map(([k, t, c]) => ({ item: t, cost: c })) : null, budgetTotal: S.level === 'mha' ? budgetTotal() : null, verdict: S.brief.verdict, defense: S.brief.defense, bottomLine: S.brief.bottom, limitations: S.brief.limits || null, otherNotes: S.brief.text || null, sentAt: S.brief.sent ? fmtClock(S.brief.sentAt) : null, late: S.brief.sentAt > DUE, pushbackReply: S.brief.push }
     },
+    pilot: IC.Pilot.cols(S, Object.fromEntries(APPS.map(([k, l]) => [k, l]).concat([['debrief', 'Review']]))),
     decisions: seenTraps().map(t => { const o = t.opts.find(x => x[0] === S.dec[t.id]); return { id: t.id, from: t.from, subject: t.subj, choice: o ? o[1] : null, points: o ? o[2] : 0, max: 2 }; }),
     reviewNotes: notes,
     truth: {
       curveShape: 'two', curveMeaning: 'again', source: 'bar', confounding: stratCat(), envReading: 'nofit', verdict: 'possible',
       ciExcludes1: isU() ? null : EXPOS.filter(([k]) => truthExp(k).lo > 1).map(([k]) => k),
-      hand: { or: +tr.or.toFixed(2), lo: +tr.lo.toFixed(2), hi: +tr.hi.toFixed(2), pc: +tr.pc.toFixed(1), pk: +tr.pk.toFixed(1) }
+      hand: { or: fnum(tr.or), lo: fnum(tr.lo), hi: fnum(tr.hi), pc: +tr.pc.toFixed(1), pk: +tr.pk.toFixed(1) }
     }
   };
 }
@@ -1772,7 +1953,7 @@ function rowOf(rec) {
     curve_reading: MEAN_OPT[cu.meaning] || null, curve_reading_ok: cu.meaning ? cu.meaning === 'again' : null,
     measure: 'Odds ratio', hand_exposure: cc.handRow ? ex(cc.handRow) : null,
     hand_pcts: (cc.enteredPctCases || cc.enteredPctControls) ? `Cases ${cc.enteredPctCases}%, controls ${cc.enteredPctControls}%${h ? ` (true ${h.pc}%, ${h.pk}%)` : ''}` : null,
-    hand_ratio: cc.enteredOR, hand_ratio_true: cc.trueOR, hand_ci: ci ? `${cc.enteredLower || ''} to ${cc.enteredUpper || ''}` : null, hand_ci_true: ci && h ? `${h.lo.toFixed(2)} to ${h.hi.toFixed(2)} (Woolf)` : null, hand_tries: cc.handTries,
+    hand_ratio: cc.enteredOR, hand_ratio_true: cc.trueOR, hand_ci: ci ? `${cc.enteredLower || ''} to ${cc.enteredUpper || ''}` : null, hand_ci_true: ci && h ? `${ci2(h.lo, h.hi)} (Woolf)` : null, hand_tries: cc.handTries,
     source_picked: cc.mostLikelySource ? ex(cc.mostLikelySource) : null, source_true: ex('bar'), source_ok: cc.mostLikelySource ? cc.mostLikelySource === 'bar' : null,
     ci_excl: ci ? (cc.ciExcludes1 || []).map(ex) : null, ci_excl_true: ci && T.ciExcludes1 ? T.ciExcludes1.map(ex) : null,
     strat_by: cf.stratifiedBy ? ex(cf.stratifiedBy) : null, strat_entered: (cf.enteredOR1 || cf.enteredOR0) ? `Salad bar users ${cf.enteredOR1}, non-users ${cf.enteredOR0}` : null,
@@ -1786,10 +1967,20 @@ function rowOf(rec) {
     le_called: X.yn(le.called), le_call_time: le.at || null, le_call_evidence: le.called ? (le.evidence || []).map(k => EV_LABEL[k] || k) : null,
     le_call_timing: le.rating ? RATING_TEXT[le.rating] || le.rating : null, le_call_message: SAY_OPT[le.said] || null,
     verdict: (VERDICT.find(v => v[0] === br.verdict) || [null, null])[1], verdict_ok: br.verdict ? br.verdict === 'possible' : null, defense: br.defense || null
-  }, X.groupCols(rec.groups), X.trapCols(rec.decisions));
+  }, X.groupCols(rec.groups), X.trapCols(rec.decisions), rec.pilot || {});
 }
 window.ICExport = {
   caseId: CASE.id, caseTitle: CASE.title,
+  // exit survey answers go onto this run's saved record (shared/pilot.js)
+  annotate: fields => {
+    S.survey = fields;
+    const extra = { survey_difficulty: fields.difficulty || null, survey_stuck: fields.stuck || null, survey_comment: fields.comment || null };
+    const put = r => { if (!r) return; if (r.row) Object.assign(r.row, extra); else r.pilot = Object.assign(r.pilot || {}, extra); };
+    const a = attempts(); const list = a[S.level] || []; const fin = S.result && S.result.finishedAt;
+    put(list.find(r => r && r.finishedAt === fin) || list[list.length - 1]); put(S.result);
+    try { localStorage.setItem(KEY + '-attempts', JSON.stringify(a)); } catch (e) {}
+    render(); const h = $('pilot-h'); if (h) { h.tabIndex = -1; h.focus({ preventScroll: true }); }
+  },
   attempts: () => { const a = attempts(); return Object.keys(a).reduce((out, k) => out.concat(a[k]), []); },
   current: () => S.result || null,
   rows: () => {
@@ -1815,6 +2006,7 @@ function render() {
   const fk = focusKey(document.activeElement);
   const oldNotes = new Set([...$('win').querySelectorAll('.note, .b.them')].map(n => n.textContent));
   const view = (S.level || '') + ':' + S.app;
+  IC.Pilot.track(S);
   $('win').innerHTML = !S.level ? viewStart() : (VIEWS[S.app] || viewMail)();
   renderBar(); renderSide();
   renderCalc();
@@ -1895,11 +2087,11 @@ function checkHand() {
   if (isU()) { ok.pc = closeP(T.pc, tr.pc); ok.pk = closeP(T.pk, tr.pk); }
   else {
     const near = (v, x) => Math.abs(num(v) - x) <= Math.max(0.06, 0.02 * x);
-    ok.ci = (near(T.lo, tr.lo) && near(T.hi, tr.hi)) || (near(T.lo, tr.tbLo) && near(T.hi, tr.tbHi));
+    ok.ci = !isFinite(tr.lo) || !isFinite(tr.hi) ? IC.Link.isNA(T.lo) && IC.Link.isNA(T.hi) : (near(T.lo, tr.lo) && near(T.hi, tr.hi)) || (near(T.lo, tr.tbLo) && near(T.hi, tr.tbHi));
   }
   if (Object.values(ok).every(Boolean)) {
     T.done = true; S.pts.hand = T.tries === 1 ? 10 : 5;
-    T.msg = `Right. Cases had ${tr.or.toFixed(2)} times the odds of eating lettuce that controls had${isU() ? '' : `, 95% CI ${tr.lo.toFixed(2)} to ${tr.hi.toFixed(2)}`}. Now read the whole table.`;
+    T.msg = `Right. Cases had ${f2(tr.or)} times the odds of eating lettuce that controls had${isU() ? '' : `, 95% CI ${ci2(tr.lo, tr.hi)}`}. Now read the whole table.`;
   } else if (isE()) T.msg = 'Not right yet. Recheck your arithmetic.';
   else if (isU() && (!ok.pc || !ok.pk)) { const v = num(!ok.pc ? T.pc : T.pk); T.msg = v > 0 && v < 1 ? 'Enter percents, like 62.5, not 0.625.' : 'Percent exposed = exposed ÷ everyone in that column (cases, or controls), times 100.'; }
   else if (!ok.or) { const v = num(T.or); T.msg = Math.abs(v - 1 / tr.or) <= Math.max(0.011, 0.01 / tr.or) ? `${esc(T.or)} is upside down. Odds ratio = (a × d) ÷ (b × c), with a = exposed cases.` : 'Odds ratio = (a × d) ÷ (b × c): exposed cases times unexposed controls, over exposed controls times unexposed cases. Round to two decimals.'; }
@@ -2009,7 +2201,7 @@ document.addEventListener('click', e => {
   if (a === 'calc') { S.calcOpen = !S.calcOpen; render(); if (S.calcOpen) { const i = $('calcin'); if (i) i.focus(); } return; }
   if (a === 'theme') { const r = document.documentElement; const dark = r.dataset.theme ? r.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches; r.dataset.theme = dark ? 'light' : 'dark'; return; }
   if (a === 'lockdef') return lockDef();
-  if (a === 'level') { S.level = el.dataset.v; S.startedAt = new Date().toISOString(); S.app = 'mail'; render(); return; }
+  if (a === 'level') { if (el.disabled || (IC.Link.level && el.dataset.v !== IC.Link.level) || IC.Link.triesLeft((attempts()[el.dataset.v] || []).length) <= 0) return; S.level = el.dataset.v; S.startedAt = new Date().toISOString(); S.app = 'mail'; render(); return; }
   if (a === 'trap') return sendTrap(id);
   if (a === 'callstart') { S.call.step = 1; render(); return; }
   if (a === 'callq') { S.call.open = el.dataset.v === 'open'; S.pts.open = S.call.open ? 3 : 0; S.call.step = 2; syncData(); render(); return; }
@@ -2023,6 +2215,7 @@ document.addEventListener('click', e => {
   if (a === 'wgsseen') { S.wgsSeen = true; render(); return; }
   if (a === 'revisedef') return reviseDef();
   if (a === 'sendenv') return sendEnv();
+  if (a === 'envwait') { if (!S.env.sent || envPosted()) return; advance(S.env.sentAt + ENV_LAG - (S.delay || 0)); S.app = 'lab'; toast('Results are in.'); render(); return; }
   if (a === 'envread') return envRead(el.dataset.v === 'none');
   if (a === 'checkhand') return checkHand();
   if (a === 'readtab') return readTab();
@@ -2031,8 +2224,8 @@ document.addEventListener('click', e => {
   if (a === 'interp') return interp();
   if (a === 'sendbrief') return sendBrief();
   if (a === 'push') return sendPush();
-  if (a === 'replay') { S = fresh('main-' + Math.random().toString(36).slice(2, 8)); build(); render(); toast('New dataset. Same town, different diners.'); return; }
-  if (a === 'restart') { if (el.dataset.confirm !== '1') { el.dataset.confirm = '1'; el.textContent = 'Tap again to erase your progress'; return; } S = fresh(S.seed); build(); render(); toast('Case restarted'); return; }
+  if (a === 'replay') { if (IC.Link.triesLeft((attempts()[S.level] || []).length) <= 0) return; S = fresh(IC.Link.data ? IC.Link.seed('main', 'main-2026') : 'main-' + Math.random().toString(36).slice(2, 8)); build(); render(); toast(IC.Link.data ? 'Same dataset as everyone on your link. Fresh start.' : 'New dataset. Same town, different diners.'); return; }
+  if (a === 'restart') { if (S.scored && IC.Link.triesLeft((attempts()[S.level] || []).length) <= 0) return; if (el.dataset.confirm !== '1') { el.dataset.confirm = '1'; el.textContent = 'Tap again to erase your progress'; return; } S = fresh(S.seed); build(); render(); toast('Case restarted'); return; }
 });
 document.addEventListener('input', e => {
   const t = e.target;

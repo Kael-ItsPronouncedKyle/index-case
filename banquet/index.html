@@ -590,7 +590,7 @@ table.lab { border-collapse: collapse; width: 100%; font-size: 14px; }
    Everything stays in the browser: nothing is sent anywhere. */
 (function (IC) {
 'use strict';
-const FORMAT = 'index-case-result v3';
+const FORMAT = 'index-case-result v4';
 
 const TRAPS = [
   ['theory', 'Theory caller'], ['list', 'Offer of a partial list'], ['lab', 'Lab testing request'],
@@ -687,7 +687,15 @@ const COLUMNS = [
   ['le_call_message', 'What the student told law enforcement'],
   ['verdict', 'Natural or deliberate: student’s call'],
   ['verdict_ok', 'Natural or deliberate: right'],
-  ['defense', 'Written defense of the call (student’s words)']
+  ['defense', 'Written defense of the call (student’s words)'],
+  // added in v4 (Nov 27): pilot data and the instructor link settings. Older files simply stop before these.
+  ['time_by_app', 'Minutes in each app'],
+  ['active_minutes', 'Active minutes (gaps over 10 minutes count as 10)'],
+  ['link_level', 'Level set by the instructor link'],
+  ['data_mode', 'Dataset'],
+  ['survey_difficulty', 'Exit survey: how hard (1 easy to 5 very hard)'],
+  ['survey_stuck', 'Exit survey: stuck longest at'],
+  ['survey_comment', 'Exit survey: confusing or broken (student’s words)']
 ]);
 
 /* ---------- CSV ---------- */
@@ -803,6 +811,149 @@ document.addEventListener('click', async e => {
 IC.Export = { FORMAT, COLUMNS, TRAPS, csv, cell, panelHTML, yn, minutesBetween, groupCols, trapCols, numberRuns, fileName };
 })(typeof IC !== 'undefined' ? IC : (window.IC = window.IC || {}));
 
+/* Index Case link settings, shared by every case. Load after export.js.
+   An instructor can set these in the case link, for example banquet/?level=mph&tries=1
+     level=ug|mph|mha|epi   lock the run to one level; the other levels are hidden
+     data=class             everyone gets the case's standard dataset (the old behavior)
+     data=<word>            everyone with this link gets the same dataset, chosen by the word
+     (no data=)             each student gets a dataset of their own, drawn when they start
+     tries=<n>              finished runs allowed at a level in this browser (1 to 20)
+   A link with none of these works exactly as before, except that each student now gets their own dataset.
+   Also here: the scoring rubric students see on the start screen. */
+(function (IC) {
+'use strict';
+const LEVELS = ['ug', 'mph', 'mha', 'epi'];
+const NAMES = { ug: 'Undergraduate', mph: 'MPH', mha: 'MHA', epi: 'Epidemiology major' };
+let q;
+try { q = new URLSearchParams(location.search); } catch (e) { q = new URLSearchParams(''); }
+const rawLevel = (q.get('level') || '').toLowerCase().trim();
+const level = LEVELS.includes(rawLevel) ? rawLevel : null;
+const rawData = (q.get('data') || '').trim().slice(0, 40);
+const data = rawData ? (rawData.toLowerCase() === 'class' ? 'class' : rawData.replace(/[^\w-]/g, '').slice(0, 40) || null) : null;
+const triesN = parseInt(q.get('tries'), 10);
+const tries = isFinite(triesN) && triesN >= 1 && triesN <= 20 ? triesN : null;
+
+function randomWord() {
+  try { const b = new Uint32Array(1); crypto.getRandomValues(b); return b[0].toString(36).slice(0, 6).padStart(6, '0'); }
+  catch (e) { return Math.random().toString(36).slice(2, 8); }
+}
+// The dataset seed for a new run of a case.
+function seed(prefix, standard) {
+  if (data === 'class') return standard;
+  if (data) return prefix + '-link-' + data;
+  return prefix + '-' + randomWord();
+}
+function dataMode() { return data === 'class' ? 'Class (standard dataset)' : data ? 'Shared by link: ' + data : 'Own dataset'; }
+// The query string to carry to another page (the picker passes it on to each case).
+function query() {
+  const p = new URLSearchParams();
+  if (level) p.set('level', level);
+  if (data) p.set('data', data);
+  if (tries) p.set('tries', String(tries));
+  const s = p.toString(); return s ? '?' + s : '';
+}
+function triesLeft(done) { return tries ? Math.max(0, tries - (done || 0)) : Infinity; }
+
+/* ---------- the scoring rubric on the start screen ---------- */
+function esc(s) { return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+// groups: [[name, what it scores], ...] for one level. breach: what caps the case at 69.
+function rubricHTML(groups, breach, written) {
+  return `<details class="rubric" style="max-width:760px"><summary style="cursor:pointer;font-weight:600">How this case is scored</summary>
+    <div class="small" style="display:flex;flex-direction:column;gap:8px;margin-top:8px">
+    <p style="margin:0">Each part below is worth 20 points. Your score is the total as a share of the points possible, out of 100.</p>
+    <ul style="margin:0;padding-left:20px;display:grid;gap:4px">${groups.map(([n, w]) => `<li><b>${esc(n)}</b>: ${esc(w)}</li>`).join('')}</ul>
+    <p style="margin:0">${esc(breach)} That caps the whole case at 69, whatever else goes right.</p>
+    ${written ? `<p style="margin:0">${esc(written)}</p>` : ''}
+    </div></details>`;
+}
+// The note at the top of the start screen when the link sets the level or the number of runs.
+function startNoteHTML(doneAtLevel) {
+  const bits = [];
+  if (level) bits.push(`Your instructor set this case to the ${NAMES[level]} level.`);
+  if (tries) {
+    const left = triesLeft(doneAtLevel);
+    bits.push(left > 0 ? `You can finish it ${tries === 1 ? 'once' : tries + ' times'} in this browser${doneAtLevel ? `, and you have ${left} ${left === 1 ? 'run' : 'runs'} left` : ''}.` : `You’ve used all ${tries} ${tries === 1 ? 'run' : 'runs'} your instructor allowed. Download your results below and hand them in.`);
+  }
+  if (data && data !== 'class') bits.push('Everyone with this link works from the same dataset.');
+  if (data === 'class') bits.push('Everyone in your class works from the same dataset.');
+  return bits.length ? `<p class="note" style="margin:0;max-width:760px" role="note">${esc(bits.join(' '))}</p>` : '';
+}
+
+// A ratio that can't be calculated (an empty cell) is answered with NA. These count as NA.
+function isNA(v) { return /^\s*(na|n\/a|nan|inf|infinity|∞|undefined|not defined|none|-|—)\s*\.?\s*$/i.test(String(v == null ? '' : v)); }
+const NA_NOTE = 'One of these tables has an empty cell, so its ratio can’t be calculated. Type NA for that one.';
+
+IC.Link = { isNA, NA_NOTE, LEVELS, NAMES, level, data, tries, seed, dataMode, query, triesLeft, rubricHTML, startNoteHTML };
+})(typeof IC !== 'undefined' ? IC : (window.IC = window.IC || {}));
+
+/* Index Case pilot data, shared by every case. Load after export.js.
+   1) Time in each app: each case calls IC.Pilot.track(S) whenever it redraws. The time since the last
+      redraw goes to the app that was open. A gap over 10 minutes counts as 10 (the student was away),
+      and time with the tab hidden doesn't count.
+   2) A short exit survey on the debrief. Each case's ICExport.annotate(fields) adds the answers
+      to the run's saved record, so they land in the CSV. Answering is optional.
+   Like everything else, it stays in the browser until the student hands in the file. */
+(function (IC) {
+'use strict';
+const CAP = 10 * 60 * 1000;
+let hiddenAt = null, hiddenTotal = 0;
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) hiddenAt = Date.now();
+  else if (hiddenAt) { hiddenTotal += Date.now() - hiddenAt; hiddenAt = null; }
+});
+function track(S) {
+  if (!S || !S.level || S.scored) { if (S) { S._tApp = null; S._tAt = null; } return; }
+  const t = Date.now();
+  S.time = S.time || {};
+  if (S._tApp && S._tAt) {
+    let d = t - S._tAt - hiddenTotal;
+    if (d > 0) S.time[S._tApp] = (S.time[S._tApp] || 0) + Math.min(d, CAP);
+  }
+  hiddenTotal = 0;
+  S._tApp = S.app; S._tAt = t;
+}
+// CSV fields from the run's state. appNames maps app keys to the names students see.
+function cols(S, appNames) {
+  const t = S.time || {}; const keys = Object.keys(t).filter(k => t[k] > 0);
+  const min = ms => Math.round(ms / 6000) / 10;
+  const total = keys.reduce((a, k) => a + t[k], 0);
+  keys.sort((a, b) => t[b] - t[a]);
+  return {
+    time_by_app: keys.length ? keys.map(k => `${(appNames && appNames[k]) || k} ${min(t[k])}`).join('; ') : null,
+    active_minutes: keys.length ? min(total) : null,
+    link_level: IC.Link && IC.Link.level ? IC.Link.NAMES[IC.Link.level] : null,
+    data_mode: IC.Link ? IC.Link.dataMode() : null,
+    survey_difficulty: S.survey ? S.survey.difficulty || null : null,
+    survey_stuck: S.survey ? S.survey.stuck || null : null,
+    survey_comment: S.survey ? S.survey.comment || null : null
+  };
+}
+function esc(s) { return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+// stuckOptions: [[value, label], ...], the parts of this case.
+function surveyHTML(S, stuckOptions) {
+  const v = S.survey || {};
+  if (v.saved) return `<section class="food" aria-labelledby="pilot-h" style="padding:14px 16px;max-width:760px"><h2 id="pilot-h" style="font-size:17px;margin:0">Thanks for the feedback</h2><p class="small muted" style="margin:4px 0 0">Your answers are in your results file.</p></section>`;
+  const diff = [['1', '1, easy'], ['2', '2'], ['3', '3'], ['4', '4'], ['5', '5, very hard']];
+  return `<section class="food" aria-labelledby="pilot-h" style="padding:16px;display:flex;flex-direction:column;gap:12px;max-width:760px">
+    <div><span class="eyebrow">Optional, about one minute</span><h2 id="pilot-h" style="font-size:17px;margin-top:4px">Three questions about this case</h2>
+    <p class="small muted" style="margin:4px 0 0">Your answers go in your results file and help your instructor see where the case needs work. They don’t change your score.</p></div>
+    <fieldset style="border:0;padding:0;margin:0"><legend style="font-weight:600;font-size:14px;margin-bottom:6px">How hard was it?</legend><div class="row">${diff.map(([k, l]) => `<label class="small" style="display:flex;gap:6px;align-items:center"><input type="radio" name="pilot-diff" value="${k}"${v.difficulty === k ? ' checked' : ''}>${l}</label>`).join('')}</div></fieldset>
+    <label style="display:flex;flex-direction:column;gap:6px;font-weight:600;font-size:14px">Where did you get stuck the longest?<select id="pilot-stuck"><option value="">Choose one</option>${stuckOptions.map(([k, l]) => `<option value="${esc(l)}"${v.stuck === l ? ' selected' : ''}>${esc(l)}</option>`).join('')}<option value="Nowhere"${v.stuck === 'Nowhere' ? ' selected' : ''}>Nowhere in particular</option></select></label>
+    <label style="display:flex;flex-direction:column;gap:6px;font-weight:600;font-size:14px">Was anything confusing or broken?<textarea id="pilot-comment" rows="3" maxlength="600">${esc(v.comment || '')}</textarea></label>
+    <div class="row"><button class="btn" data-act="pilotsave">Save my answers</button></div>
+  </section>`;
+}
+document.addEventListener('click', e => {
+  const el = e.target.closest && e.target.closest('[data-act="pilotsave"]'); if (!el || !window.ICExport || !window.ICExport.annotate) return;
+  const r = document.querySelector('input[name="pilot-diff"]:checked');
+  const s = document.getElementById('pilot-stuck'), c = document.getElementById('pilot-comment');
+  const fields = { difficulty: r ? r.value : '', stuck: s ? s.value : '', comment: c ? c.value.trim().slice(0, 600) : '', saved: true };
+  window.ICExport.annotate(fields);
+});
+
+IC.Pilot = { track, cols, surveyHTML };
+})(typeof IC !== 'undefined' ? IC : (window.IC = window.IC || {}));
+
 (function () {
 'use strict';
 const KEY = 'ic-banquet-onthejob-v1';
@@ -817,7 +968,7 @@ const $ = id => document.getElementById(id);
 
 function fresh(seed) {
   return {
-    v: 4, seed: seed || 'banquet-2026', level: null, mha: false, dec: {}, chased: null, app: 'mail', mailOpen: 'm1', read: {},
+    v: 4, seed: seed || IC.Link.seed('banquet', 'banquet-2026'), level: null, mha: false, dec: {}, chased: null, app: 'mail', mailOpen: 'm1', read: {},
     def: { required: [], anyOf: [], minAnyOf: 0, windowHours: 0 },
     defApplied: false, defStats: null, defLockedAt: 0, defRevised: false,
     call: { step: 0, open: null, garcia: null },
@@ -837,6 +988,8 @@ let S;
 try { S = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { S = null; }
 if (window.claude && window.claude.hot && window.claude.hot.data && window.claude.hot.data.S) S = window.claude.hot.data.S;
 if (!S || S.v !== 4) S = fresh();
+// A link that sets the level starts a new run if the saved one is at another level (finished runs stay in the record).
+if (IC.Link.level && S.level && S.level !== IC.Link.level) S = fresh();
 if (window.claude && window.claude.hot && window.claude.hot.snapshot) { try { window.claude.hot.snapshot(() => ({ S })); } catch (e) {} }
 
 let D;
@@ -892,7 +1045,7 @@ function stratCat() { return truthStrat().mh >= 1.25 ? 'partial' : 'notind'; }
 function truthCurve() { const c = IC.epiCurve(pop(), BIN); const bins = Array(NBINS).fill(0); c.bins.forEach((b, i) => { if (i < NBINS) bins[i] = b.n; }); return { bins, median: c.median, min: c.min, max: c.max, n: c.n }; }
 function num(v) { if (v === null || v === undefined) return NaN; const s = String(v).replace('%', '').trim(); return s === '' ? NaN : Number(s); }
 function closeAR(v, truth) { return Math.abs(num(v) - truth) <= 0.151; }
-function closeRR(v, truth) { return Math.abs(num(v) - truth) <= Math.max(0.011, 0.01 * truth); }
+function closeRR(v, truth) { if (!isFinite(truth)) return IC.Link.isNA(v); return Math.abs(num(v) - truth) <= Math.max(0.011, 0.01 * truth); }
 
 /* ---------- tasks ---------- */
 function tasks() {
@@ -914,7 +1067,7 @@ function allDone() { return tasks().every(t => t[1]); }
 const LEVEL_NAMES = { ug: 'Undergraduate', mph: 'MPH', mha: 'MHA', epi: 'Epidemiology major' };
 function traps() {
   const sl = S.tab.read ? truthFood('slaw') : null;
-  const slawLine = sl ? `Coleslaw has a risk ratio of ${sl.rr.toFixed(2)}${!isU() && sl.lo > 1 ? ' and the confidence interval doesn’t cross 1' : ', which is a lot for a side dish'}.` : 'Coleslaw looks high too.';
+  const slawLine = sl ? `Coleslaw has a risk ratio of ${f2(sl.rr)}${!isU() && sl.lo > 1 ? ' and the confidence interval doesn’t cross 1' : ', which is a lot for a side dish'}.` : 'Coleslaw looks high too.';
   return [
     { id: 'theory', lv: ['ug', 'mph', 'epi'], when: () => true, t: at(1, 7, 58), from: 'Parent of a player', av: '#8A5A2B', ini: 'PP', subj: 'It was the chicken',
       body: [isU() ? 'Everyone knows it was the chicken. Mine was pink in the middle and my whole family got sick. Shouldn’t everyone get tested for E. coli?' : 'My chicken was pink in the middle, and three of us who ate it are sick. Shouldn’t everyone get tested for E. coli?'],
@@ -984,17 +1137,35 @@ function sendTrap(id) {
   render();
 }
 
+function rubricGroups(lv) {
+  const g = [
+    ['Case definition', 'how well your definition picks out the people who were really infected'],
+    ['Descriptive epidemiology', 'the bin width, pattern and incubation reading on your epi curve'],
+    ['Measures of association', 'your hand-checked attack rates and risk ratio, and the source you pick' + (lv === 'ug' ? '' : ', plus which confidence intervals exclude 1')],
+    ['Confounding', 'your stratified tables and what you conclude from them' + (lv === 'ug' ? '' : ', including the Mantel-Haenszel ratio')],
+    ['Interviewing and communication', 'how you ask questions on the phone, the recommendations and bottom line in your briefing, your reply to pushback, and getting it in by the deadline'],
+    ['Field judgment', 'how you handle the mail and calls that come in along the way']
+  ];
+  if (lv === 'mha') g.push(['Resources', 'your budget request']);
+  if (lv === 'epi') g.push(['Limitations', 'the limitations section you write']);
+  return g;
+}
+const RUBRIC_BREACH = 'Agreeing to send out the names and symptoms of sick people is a confidentiality breach.';
+const WRITTEN_NOTE = 'The game marks what you write by the points it covers. Your instructor can look at your words and change that mark.' + (IC.Link.level ? '' : ' The list shows the MPH level. Undergraduate skips the confidence intervals and the adjusted ratio, MHA adds a budget part, and the Epidemiology major level adds a written limitations part' + '' + '.');
 function viewStart() {
   const lv = [['ug', 'Undergraduate', 'Clean data, fewer traps, feedback after each step, formula cards.'],
     ['mph', 'MPH', 'All the traps, a household case, confidence intervals and Mantel-Haenszel. Some feedback as you go, the full review at the end.'],
     ['mha', 'MHA', 'The MPH analysis plus a budget request, with more weight on media, privacy and proportionate control steps.'],
     ['epi', 'Epidemiology major', 'Non-response that isn’t random, no hints, you choose what to stratify by, and you write the limitations.']];
-  const tries = attempts();
+  const tries = attempts(); const runsAt = k => (tries[k] || []).length;
+  const shown = lv.filter(([k]) => !IC.Link.level || k === IC.Link.level);
   return win('Case assignments · Epidemiology Program', '', `<div class="wbody">
     <div class="folder" style="max-width:760px"><span class="eyebrow">Case 01 · BNQ-01</span><h1 style="font-size:30px;margin:8px 0 6px">The Banquet</h1><p style="margin:0;max-width:60ch">A county clinic has nine calls about diarrhea and fever, all from people at Saturday’s youth league banquet. Your supervisor is assigning it to you.</p></div>
-    <h2 style="font-size:18px">Pick your level</h2>
-    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px">${lv.map(([k, n, d]) => `<button class="opt" data-act="level" data-v="${k}" style="flex-direction:column;align-items:flex-start;text-align:left;background:var(--win);color:var(--fg)"><b style="font-size:17px">${n}</b><span class="small muted">${d}</span>${tries[k] && tries[k].length ? `<span class="small muted">First score: ${scoreOf(tries[k][0])} · ${tries[k].length} ${tries[k].length === 1 ? 'attempt' : 'attempts'}</span>` : ''}</button>`).join('')}</div>
+    ${IC.Link.startNoteHTML(IC.Link.level ? runsAt(IC.Link.level) : 0)}
+    <h2 style="font-size:18px">${IC.Link.level ? 'Your level' : 'Pick your level'}</h2>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px">${shown.map(([k, n, d]) => `<button class="opt" data-act="level" data-v="${k}"${IC.Link.triesLeft(runsAt(k)) <= 0 ? ' disabled aria-disabled="true"' : ''} style="flex-direction:column;align-items:flex-start;text-align:left;background:var(--win);color:var(--fg)"><b style="font-size:17px">${n}</b><span class="small muted">${d}</span>${tries[k] && tries[k].length ? `<span class="small muted">First score: ${scoreOf(tries[k][0])} · ${tries[k].length} ${tries[k].length === 1 ? 'attempt' : 'attempts'}</span>` : ''}</button>`).join('')}</div>
     <p class="small muted" style="margin:0">Your level stays fixed for this run. Your first score at each level is kept, even if you replay.</p>
+    ${IC.Link.rubricHTML(rubricGroups(IC.Link.level || 'mph'), RUBRIC_BREACH, WRITTEN_NOTE)}
     ${IC.Export.panelHTML({ compact: true })}</div>`);
 }
 function attempts() { try { return JSON.parse(localStorage.getItem(KEY + '-attempts') || '{}'); } catch (e) { return {}; } }
@@ -1077,11 +1248,11 @@ function viewMail() {
 }
 function pushbackHTML() {
   const f = truthFood('potato'), st = truthStrat(); const cat = stratCat();
-  const ci = isU() ? '' : ` (95% CI ${f2(f.lo)} to ${f2(f.hi)})`;
+  const ci = isU() ? '' : ` (95% CI ${ci2(f.lo, f.hi)})`;
   const opts = [
-    ['a', cat === 'notind' ? `Inside each potato salad group, coleslaw’s ratio sits near 1 (adjusted ${st.mh.toFixed(2)}). Potato salad’s is ${f2(f.rr)}${ci}.` : `Potato salad is the main source (${f2(f.rr)}). Coleslaw keeps a smaller adjusted link (${st.mh.toFixed(2)}): watch it, don’t blame it.`],
+    ['a', cat === 'notind' ? `Inside each potato salad group, coleslaw’s ratio sits near 1 (adjusted ${f2(st.mh)}). Potato salad’s is ${f2(f.rr)}${ci}.` : `Potato salad is the main source (${f2(f.rr)}). Coleslaw keeps a smaller adjusted link (${f2(st.mh)}): watch it, don’t blame it.`],
     ['b', `Potato salad had the highest attack rate of any food, ${f.ar1.toFixed(1)}%, and the lab confirmed Salmonella in eight of the people who got sick.`],
-    ['c', `Coleslaw’s crude risk ratio is ${st.crude.toFixed(2)} too, so it may well have been both dishes.`]
+    ['c', `Coleslaw’s crude risk ratio is ${f2(st.crude)} too, so it may well have been both dishes.`]
   ];
   if (S.brief.done) {
     const ok = S.brief.push === 'a';
@@ -1189,7 +1360,9 @@ function viewLab() {
     ${posted ? (S.labSeen ? '<div class="note good">Added to your case file: every specimen grew Salmonella, presumptive serotype Enteritidis.</div>' : '<div class="row"><button class="btn primary" data-act="labseen">Add results to the case file</button></div>') : '<div class="note">Culture results usually post in 1 to 2 days. Keep working the case; results post to this portal.</div>'}</div>`);
 }
 const HAND = 'slaw';
-const f2 = x => isFinite(x) ? x.toFixed(2) : '∞';
+const f2 = x => isFinite(x) ? x.toFixed(2) : x === Infinity ? '∞' : 'not defined';
+const fnum = x => isFinite(x) ? +x.toFixed(2) : null;
+const ci2 = (lo, hi) => isFinite(lo) && isFinite(hi) ? `${f2(lo)} to ${f2(hi)}` : 'not defined';
 function viewTables() {
   if (!S.curve.readDone) return win('Attack rate table', '', `<div class="wbody"><div class="locked">Plot and read your epi curve first. It tells you the exposure was the meal.</div></div>`);
   const T = S.tab; const ci = !isU();
@@ -1207,6 +1380,7 @@ function viewTables() {
   const hand = `<section class="food" style="padding:16px;display:flex;flex-direction:column;gap:12px"><div><span class="eyebrow">Check one by hand</span><h2 style="font-size:20px;margin-top:4px">Coleslaw</h2><p class="muted small" style="margin:4px 0 0;max-width:66ch">The software fills in everything else. Work this row yourself so you know what the numbers mean: ${t0.a + t0.b} people ate coleslaw and ${t0.a} were cases; ${t0.c + t0.d} didn’t and ${t0.c} were cases.</p>
     ${isU() ? '<div class="note"><b>Formula card.</b> Attack rate = cases ÷ everyone in that row × 100. Risk ratio = attack rate in people who ate it ÷ attack rate in people who didn’t.</div>' : ''}
     ${ci && !isE() ? '<div class="note"><b>Confidence interval.</b> Use the Katz log method: exp(ln RR ± 1.96 × SE), SE = √(1/a − 1/(a+b) + 1/c − 1/(c+d)). The calculator has ln, exp and √.</div>' : ''}</div>
+    ${!T.done && (!isFinite(truthFood(HAND).rr) || (!isU() && !isFinite(truthFood(HAND).lo + truthFood(HAND).hi))) ? `<p class="note" style="margin:0">With an empty cell in this row, a ratio or its interval can’t be calculated. Type NA where that happens.</p>` : ''}
     <div class="mrow">${inp('ar1', 'Attack rate, ate it (%)')}${inp('ar0', 'Attack rate, didn’t (%)')}${inp('rr', 'Risk ratio')}${ci ? inp('lo', '95% CI, lower') + inp('hi', '95% CI, upper') : ''}</div>
     ${T.msg ? `<div class="note ${T.done ? 'good' : 'warn'}">${T.msg}</div>` : ''}
     ${T.done ? '' : '<div class="row"><button class="btn primary" data-act="checkhand">Check my coleslaw row</button></div>'}</section>`;
@@ -1235,6 +1409,7 @@ function viewStrat() {
   const opts = shuffled([['notind', 'Coleslaw is not an independent risk. Its crude link came from people who also ate potato salad.'], ['partial', 'Some of coleslaw’s link is confounding, but an association remains after adjusting. Keep it on the list and check it.'], ['both', 'Coleslaw is a second source of the outbreak, as important as potato salad.'], ['potconf', 'Potato salad’s effect is confounded by coleslaw.']], 'interp');
   return `<section class="food" style="padding:16px;display:flex;flex-direction:column;gap:14px">${head}
     <div class="row" style="align-items:flex-start;gap:24px">${tbl(tx.strata[1], 'Ate potato salad')}${tbl(tx.strata[0], 'No potato salad')}</div>
+    ${[tx.strata[1], tx.strata[0]].some(g => !isFinite(IC.riskRatio(g).rr)) && !s.tablesOk ? `<p class="note" style="margin:0">${IC.Link.NA_NOTE}</p>` : ''}
     <div class="mrow" style="max-width:520px;grid-template-columns:repeat(${isU() ? 2 : 3},minmax(110px,1fr))"><label>Coleslaw RR, potato salad eaters<input type="text" inputmode="decimal" data-bind="strat.rr1" value="${esc(s.rr1)}" ${ro}></label><label>Coleslaw RR, non-eaters<input type="text" inputmode="decimal" data-bind="strat.rr0" value="${esc(s.rr0)}" ${ro}></label>${isU() ? '' : `<label>Mantel-Haenszel adjusted RR<input type="text" inputmode="decimal" data-bind="strat.mh" value="${esc(s.mh || '')}" ${ro}></label>`}</div>
     ${s.tablesOk ? `<fieldset><legend>What does that tell you?</legend><div style="display:grid;gap:8px">${opts.map(([v, t]) => `<label class="opt"><input type="radio" name="interp" value="${v}" data-bind="strat.interp" ${s.interp === v ? 'checked' : ''} ${s.done ? 'disabled' : ''}><span>${t}</span></label>`).join('')}</div></fieldset>` : ''}
     ${s.msg ? `<div class="note ${s.done ? (S.pts.interp >= 10 ? 'good' : 'warn') : s.tablesOk ? 'good' : 'warn'}">${s.msg}</div>` : ''}
@@ -1274,7 +1449,7 @@ function viewBrief() {
   const P = pop(); const nc = P.filter(p => p.isCase).length; const ar = (nc / P.length * 100).toFixed(0);
   const veh = S.tab.vehicle; const vn = FOODS.find(f => f[0] === veh)[1]; const f = truthFood(veh);
   const b = S.brief;
-  const finding = `${vn} eaters were ${f2(f.rr)} times as likely to be ill${isU() ? '' : ` (95% CI ${f2(f.lo)} to ${f2(f.hi)})`}. ${INTERP_LINE[S.strat.interp]} Stool specimens grew <i>Salmonella</i>, presumptive serotype Enteritidis.`;
+  const finding = `${vn} eaters were ${f2(f.rr)} times as likely to be ill${isU() ? '' : ` (95% CI ${ci2(f.lo, f.hi)})`}. ${INTERP_LINE[S.strat.interp]} Stool specimens grew <i>Salmonella</i>, presumptive serotype Enteritidis.`;
   const ta = (bind, label, rows) => `<label style="display:flex;flex-direction:column;gap:6px;font-weight:600;font-size:14px">${label}<textarea data-bind="${bind}" rows="${rows || 3}" ${b.sent ? 'readonly' : ''}>${esc(S.brief[bind.split('.')[1]] || '')}</textarea></label>`;
   return win('New message · Briefing', b.sent ? 'sent' : 'draft', `<div class="wbody">
     <div class="small" style="display:grid;grid-template-columns:70px 1fr;gap:4px"><span class="muted">To</span><span>County health officer</span><span class="muted">Cc</span><span>Supervisor</span><span class="muted">Subject</span><b>Banquet GI outbreak: findings and recommendations</b></div>
@@ -1326,7 +1501,7 @@ function viewDebrief() {
   if (!S.brief.recs.concession) notes.push('The league asked about Saturday’s concession stand. The briefing needed a clear answer.');
   if (S.brief.sentAt > DUE) notes.push(`Your briefing went out at ${fmtClock(S.brief.sentAt)}, after the noon deadline. Time spent on the wrong leads came out of the league’s decision time.`);
   if (S.brief.push !== 'a') notes.push('When the health officer pushed back, the stratified analysis was the answer. Practice explaining confounding in two sentences.');
-  if (S.dec.nonresp === 'enough') { const full = IC.riskRatio(IC.twoByTwo(D.people, 'potato')).rr, part = truthFood('potato').rr; const fullS = IC.stratified(D.people.filter(q => S.garciaAdded || !q.garcia), 'slaw', 'potato'); notes.push(`You analyzed the 85 survey responders. With all 120, the potato salad risk ratio would have been ${full.toFixed(2)} instead of ${part.toFixed(2)}, and coleslaw’s adjusted ratio ${fullS.mh.toFixed(2)} instead of ${truthStrat().mh.toFixed(2)}. Non-response that depends on illness biases your measures.`); }
+  if (S.dec.nonresp === 'enough') { const full = IC.riskRatio(IC.twoByTwo(D.people, 'potato')).rr, part = truthFood('potato').rr; const fullS = IC.stratified(D.people.filter(q => S.garciaAdded || !q.garcia), 'slaw', 'potato'); notes.push(`You analyzed the 85 survey responders. With all 120, the potato salad risk ratio would have been ${f2(full)} instead of ${f2(part)}, and coleslaw’s adjusted ratio ${f2(fullS.mh)} instead of ${f2(truthStrat().mh)}. Non-response that depends on illness biases your measures.`); }
   if (S.level === 'mha') {
     const bb = S.brief.budget || {}; const tot = budgetTotal();
     const bad = BUDGET.filter(x => x[3] === 'bad' && bb[x[0]]).map(x => x[0]);
@@ -1344,14 +1519,15 @@ function viewDebrief() {
   const f = truthFood('potato'); const sx = truthStrat();
   return win('After-action review', 'Case closed', `<div class="wbody" style="display:flex;flex-direction:row;flex-wrap:wrap;gap:24px;align-items:flex-start">
     <div class="folder" style="flex:1 1 320px;min-width:0"><span class="stamp">CLOSED</span><h1 style="font-size:28px;margin:14px 0 10px">The Banquet</h1>
-    <dl style="margin:0;display:grid;grid-template-columns:130px minmax(0,1fr);gap:8px 12px"><dt class="muted">Agent</dt><dd style="margin:0"><i>Salmonella</i> Enteritidis</dd><dt class="muted">Vehicle</dt><dd style="margin:0">Potato salad</dd><dt class="muted">Cases</dt><dd style="margin:0" class="mono">${pop().filter(q => q.isCase).length} of ${pop().length}</dd><dt class="muted">Key measure</dt><dd style="margin:0" class="mono">RR ${f.rr.toFixed(2)} (${f.lo.toFixed(2)} to ${f.hi.toFixed(2)})</dd><dt class="muted">Coleslaw</dt><dd style="margin:0" class="mono">crude ${sx.crude.toFixed(2)}, adjusted ${sx.mh.toFixed(2)}</dd></dl></div>
+    <dl style="margin:0;display:grid;grid-template-columns:130px minmax(0,1fr);gap:8px 12px"><dt class="muted">Agent</dt><dd style="margin:0"><i>Salmonella</i> Enteritidis</dd><dt class="muted">Vehicle</dt><dd style="margin:0">Potato salad</dd><dt class="muted">Cases</dt><dd style="margin:0" class="mono">${pop().filter(q => q.isCase).length} of ${pop().length}</dd><dt class="muted">Key measure</dt><dd style="margin:0" class="mono">RR ${f2(f.rr)} (${ci2(f.lo, f.hi)})</dd><dt class="muted">Coleslaw</dt><dd style="margin:0" class="mono">crude ${f2(sx.crude)}, adjusted ${f2(sx.mh)}</dd></dl></div>
     <div style="flex:2 1 420px;min-width:0;display:flex;flex-direction:column;gap:14px">
     <div class="row" style="justify-content:space-between"><div class="who"><span class="av" style="background:#6B5BA8">SV</span><div><b>Supervisor</b><div class="small muted">Wed 4:30 PM · ${LEVEL_NAMES[S.level] || ''} · attempt ${tries.length}${tries.length > 1 ? `, first score ${scoreOf(tries[0])}` : ''}</div></div></div><div style="text-align:right"><div class="mono" style="font-size:36px;font-weight:600;line-height:1">${total}</div><div class="small muted">of 100</div></div></div>
     <div>${groups.map(([n, w, v]) => `<div class="skill"><span>${n} <span class="muted small">· ${w}</span></span><span class="bar" aria-hidden="true"><i style="width:${v * 5}%"></i></span><span class="mono" style="text-align:right">${v}/20</span></div>`).join('')}</div>
     <ul style="margin:0;padding-left:20px;display:grid;gap:6px;max-width:66ch">${notes.map(n => `<li>${esc(n)}</li>`).join('')}</ul>
     <h2 style="font-size:17px;margin-top:6px">Your calls and emails</h2><ul style="margin:0;padding-left:20px;display:grid;gap:6px;max-width:66ch">${trapRows}</ul>
     ${isE() && S.brief.limits ? `<div class="note"><span class="eyebrow">Your limitations section</span><br>${esc(S.brief.limits)}<br><span class="small muted">${limNote()}</span></div>` : ''}
-    <div class="row"><button class="btn primary" data-act="replay">Replay with a new dataset</button><button class="btn" data-act="restart">Start this case over</button></div>
+    ${IC.Link.triesLeft(tries.length) > 0 ? `<div class="row"><button class="btn primary" data-act="replay">${IC.Link.data ? 'Replay this case' : 'Replay with a new dataset'}</button><button class="btn" data-act="restart">Start this case over</button></div>` : `<p class="small muted" style="margin:0">You’ve used the ${IC.Link.tries === 1 ? 'one run' : IC.Link.tries + ' runs'} your instructor allowed at this level.</p>`}
+    ${IC.Pilot.surveyHTML(S, APPS.map(([k, l]) => [k, l]))}
     ${IC.Export.panelHTML()}</div></div>`);
 }
 
@@ -1388,23 +1564,33 @@ function buildRecord(total, groups, notes, breach) {
     curve_reading: c.median !== '' ? `Median incubation ${c.median} h (true ${tc.median} h)` : null, curve_reading_ok: c.median !== '' ? Math.abs(Number(c.median) - tc.median) <= 1 : null,
     measure: 'Risk ratio', hand_exposure: food(HAND),
     hand_pcts: T.ar1 !== '' || T.ar0 !== '' ? `Ate it ${T.ar1}%, didn’t ${T.ar0}% (true ${th.ar1.toFixed(1)}%, ${th.ar0.toFixed(1)}%)` : null,
-    hand_ratio: T.rr, hand_ratio_true: +th.rr.toFixed(2), hand_ci: ci ? `${T.lo} to ${T.hi}` : null, hand_ci_true: ci ? `${f2(th.lo)} to ${f2(th.hi)} (Katz)` : null, hand_tries: T.tries,
+    hand_ratio: T.rr, hand_ratio_true: fnum(th.rr), hand_ci: ci ? `${T.lo} to ${T.hi}` : null, hand_ci_true: ci ? `${ci2(th.lo, th.hi)} (Katz)` : null, hand_tries: T.tries,
     source_picked: T.vehicle ? food(T.vehicle) : null, source_true: food('potato'), source_ok: T.vehicle ? T.vehicle === 'potato' : null,
     ci_excl: ci ? FOODS.filter(([k]) => T.excl[k]).map(([, n]) => n) : null, ci_excl_true: ci ? FOODS.filter(([k]) => truthFood(k).lo > 1).map(([, n]) => n) : null,
     strat_by: (isE() ? (s.by ? food(s.by) : '') : food('potato')) + (s.byWrong ? ` (after ${s.byWrong} wrong ${s.byWrong === 1 ? 'pick' : 'picks'})` : ''),
     strat_entered: s.rr1 !== '' || s.rr0 !== '' ? `Ate potato salad ${s.rr1}, didn’t ${s.rr0}` : null,
-    mh_entered: isU() ? null : s.mh, mh_true: +sx.mh.toFixed(2),
+    mh_entered: isU() ? null : s.mh, mh_true: fnum(sx.mh),
     conf_answer: INTERP_OPT[s.interp] || null, conf_ok: s.interp ? s.interp === stratCat() : null,
     recs: RECS.filter(([k]) => b.recs[k]).map(([, t]) => t), recs_missed: good.filter(k => !b.recs[k]).map(recText), recs_harmful: bad.filter(k => b.recs[k]).map(recText),
     budget_items: S.level === 'mha' ? BUDGET.filter(([k]) => b.budget[k]).map(([, t, cost]) => `${t.split(' (')[0]} ${money(cost)}`) : null, budget_total: S.level === 'mha' ? budgetTotal() : null,
     bottom_line: b.bottom || null, limitations: isE() ? (b.limits || null) : null, other_notes: b.text || null,
     brief_sent: b.sent ? fmtClock(b.sentAt) : null, brief_late: b.sent ? b.sentAt > DUE : null, pushback: PUSH_LABEL[b.push] || null,
     review_notes: notes.join(' | ')
-  }, X.groupCols(groups), X.trapCols(decisions));
+  }, X.groupCols(groups), X.trapCols(decisions), IC.Pilot.cols(S, Object.fromEntries(APPS.map(([k, l]) => [k, l]).concat([['debrief', 'Review']]))));
   return { format: 'index-case-result', formatVersion: 2, caseId: CASE.id, level: S.level, seed: S.seed, score: total, startedAt: S.startedAt || null, finishedAt, row };
 }
 window.ICExport = {
   caseId: CASE.id, caseTitle: CASE.title,
+  // exit survey answers go onto this run's saved record (shared/pilot.js)
+  annotate: fields => {
+    S.survey = fields;
+    const extra = { survey_difficulty: fields.difficulty || null, survey_stuck: fields.stuck || null, survey_comment: fields.comment || null };
+    const put = r => { if (!r) return; if (r.row) Object.assign(r.row, extra); else r.pilot = Object.assign(r.pilot || {}, extra); };
+    const a = attempts(); const list = a[S.level] || []; const fin = S.result && S.result.finishedAt;
+    put(list.find(r => r && r.finishedAt === fin) || list[list.length - 1]); put(S.result);
+    try { localStorage.setItem(KEY + '-attempts', JSON.stringify(a)); } catch (e) {}
+    render(); const h = $('pilot-h'); if (h) { h.tabIndex = -1; h.focus({ preventScroll: true }); }
+  },
   rows: () => {
     const a = attempts(); const out = [];
     ['ug', 'mph', 'mha', 'epi'].concat(Object.keys(a).filter(k => !['ug', 'mph', 'mha', 'epi'].includes(k))).forEach(lv => (a[lv] || []).forEach(r => {
@@ -1431,6 +1617,7 @@ function render() {
   const fk = focusKey(document.activeElement);
   const oldNotes = new Set([...$('win').querySelectorAll('.note, .b.them')].map(n => n.textContent));
   const view = (S.level || '') + ':' + S.app;
+  IC.Pilot.track(S);
   $('win').innerHTML = !S.level ? viewStart() : (VIEWS[S.app] || viewMail)();
   renderBar(); renderSide();
   renderCalc();
@@ -1510,11 +1697,11 @@ function checkHand() {
   if (!isU()) {
     const tb = testBasedCI(tr.t, tr.rr);
     const near = (v, x) => Math.abs(num(v) - x) <= Math.max(0.06, 0.02 * x);
-    ok.ci = (near(T.lo, tr.lo) && near(T.hi, tr.hi)) || (near(T.lo, tb.lo) && near(T.hi, tb.hi));
+    ok.ci = !isFinite(tr.lo) || !isFinite(tr.hi) ? IC.Link.isNA(T.lo) && IC.Link.isNA(T.hi) : (near(T.lo, tr.lo) && near(T.hi, tr.hi)) || (near(T.lo, tb.lo) && near(T.hi, tb.hi));
   }
   if (Object.values(ok).every(Boolean)) {
     T.done = true; S.pts.hand = T.tries === 1 ? 10 : 5;
-    T.msg = `Right. Coleslaw eaters were ${tr.rr.toFixed(2)} times as likely to be cases${isU() ? '' : `, 95% CI ${tr.lo.toFixed(2)} to ${tr.hi.toFixed(2)}`}. Now read the whole table.`;
+    T.msg = `Right. Coleslaw eaters were ${f2(tr.rr)} times as likely to be cases${isU() ? '' : `, 95% CI ${ci2(tr.lo, tr.hi)}`}. Now read the whole table.`;
   } else if (isE()) T.msg = 'Not right yet. Recheck your arithmetic.';
   else if (!ok.ar1 || !ok.ar0) { const v = num(!ok.ar1 ? T.ar1 : T.ar0); T.msg = v > 0 && v < 1 ? 'Enter attack rates as percents, like 66.7, not 0.667.' : 'Attack rate = cases ÷ everyone in that row (cases plus non-cases), times 100.'; }
   else if (!ok.rr) { const v = num(T.rr); T.msg = Math.abs(v - 1 / tr.rr) <= Math.max(0.011, 0.01 / tr.rr) ? `${esc(T.rr)} has the unexposed group on top. Risk ratio = attack rate in people who ate it ÷ attack rate in people who didn’t.` : 'Risk ratio = attack rate in people who ate it ÷ attack rate in people who didn’t. Round to two decimals.'; }
@@ -1540,7 +1727,7 @@ function stratBy() {
   const s = S.strat; if (!s.by) { toast('Choose a food to stratify by.'); return; }
   if (s.by === 'potato') { s.byOk = true; s.bymsg = ''; render(); return; }
   const tx = truthStrat(s.by); s.byWrong++;
-  s.bymsg = `Split by ${FOODS.find(f => f[0] === s.by)[1].toLowerCase()}, coleslaw’s ratio barely moves (crude ${tx.crude.toFixed(2)}, adjusted ${tx.mh.toFixed(2)}). A confounder has to be linked to coleslaw and to illness. Try again.`;
+  s.bymsg = `Split by ${FOODS.find(f => f[0] === s.by)[1].toLowerCase()}, coleslaw’s ratio barely moves (crude ${f2(tx.crude)}, adjusted ${f2(tx.mh)}). A confounder has to be linked to coleslaw and to illness. Try again.`;
   render();
 }
 function checkStrat() {
@@ -1551,7 +1738,7 @@ function checkStrat() {
   if (rok1 && rok0 && mok) {
     s.tablesOk = true; S.pts.strat = Math.max(0, (s.tries === 1 ? 10 : 5) - 3 * (s.byWrong || 0));
     const small = [g1, g0].filter(g => g.a + g.c < 8).length;
-    s.msg = `Coleslaw’s risk ratio is ${rr1.toFixed(2)} among potato salad eaters and ${rr0.toFixed(2)} among non-eaters, against ${tx.crude.toFixed(2)} before you split them.${isU() ? '' : ` Mantel-Haenszel adjusted: ${tx.mh.toFixed(2)}.`}${small ? ` The non-eater table rests on only ${g0.a + g0.c} cases, so its ratio can swing a lot.` : ''}`;
+    s.msg = `Coleslaw’s risk ratio is ${f2(rr1)} among potato salad eaters and ${f2(rr0)} among non-eaters, against ${f2(tx.crude)} before you split them.${isU() ? '' : ` Mantel-Haenszel adjusted: ${f2(tx.mh)}.`}${small ? ` The non-eater table rests on only ${g0.a + g0.c} cases, so its ratio can swing a lot.` : ''}`;
   } else s.msg = isE() ? 'Recheck your ratios.' : (!rok1 || !rok0 ? 'Check the risk ratios: coleslaw attack rate ÷ no-coleslaw attack rate, inside each table.' : 'Stratum ratios are right. Mantel-Haenszel RR = Σ(a(c+d)/N) ÷ Σ(c(a+b)/N), summed over both tables.');
   render();
 }
@@ -1559,7 +1746,7 @@ function interp() {
   const s = S.strat; if (!s.interp) { toast('Pick a conclusion.'); return; }
   const tx = truthStrat(); const cat = stratCat();
   s.done = true; S.pts.interp = s.interp === cat ? 10 : (cat === 'partial' && s.interp === 'notind') ? 4 : 0;
-  const nums = `Inside the two potato salad groups, coleslaw’s ratios are ${IC.riskRatio(tx.strata[1]).rr.toFixed(2)} and ${IC.riskRatio(tx.strata[0]).rr.toFixed(2)}; adjusted, ${tx.mh.toFixed(2)}, against ${tx.crude.toFixed(2)} crude.`;
+  const nums = `Inside the two potato salad groups, coleslaw’s ratios are ${f2(IC.riskRatio(tx.strata[1]).rr)} and ${f2(IC.riskRatio(tx.strata[0]).rr)}; adjusted, ${f2(tx.mh)}, against ${f2(tx.crude)} crude.`;
   if (cat === 'notind') s.msg = (s.interp === 'notind' ? 'Right. ' : 'Not quite. ') + nums + ' Once you hold potato salad steady, coleslaw adds little, so its crude link was mostly confounding. Potato salad was the source.';
   else s.msg = (s.interp === 'partial' ? 'Right. ' : 'Not quite. ') + nums + ' Adjusting shrinks coleslaw’s link but doesn’t erase it. In this data that may be real, or it may come from who ended up in your sample. Say so rather than clearing coleslaw or blaming it.';
   advance(at(2, 10, 30)); render();
@@ -1594,7 +1781,7 @@ document.addEventListener('click', e => {
   if (a === 'calc') { S.calcOpen = !S.calcOpen; render(); if (S.calcOpen) { const i = $('calcin'); if (i) i.focus(); } return; }
   if (a === 'theme') { const r = document.documentElement; const dark = r.dataset.theme ? r.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches; r.dataset.theme = dark ? 'light' : 'dark'; return; }
   if (a === 'lockdef') return lockDef();
-  if (a === 'level') { S.level = el.dataset.v; S.mha = S.level === 'mha'; S.startedAt = new Date().toISOString(); S.app = 'mail'; render(); return; }
+  if (a === 'level') { if (el.disabled || (IC.Link.level && el.dataset.v !== IC.Link.level) || IC.Link.triesLeft((attempts()[el.dataset.v] || []).length) <= 0) return; S.level = el.dataset.v; S.mha = S.level === 'mha'; S.startedAt = new Date().toISOString(); S.app = 'mail'; render(); return; }
   if (a === 'trap') return sendTrap(id);
   if (a === 'callstart') { S.call.step = 1; render(); return; }
   if (a === 'callq') { S.call.open = el.dataset.v === 'open'; S.pts.open = S.call.open ? 3 : 0; S.call.step = 2; syncData(); render(); return; }
@@ -1610,8 +1797,8 @@ document.addEventListener('click', e => {
   if (a === 'interp') return interp();
   if (a === 'sendbrief') return sendBrief();
   if (a === 'push') return sendPush();
-  if (a === 'replay') { S = fresh('banquet-' + Math.random().toString(36).slice(2, 8)); build(); render(); toast('New dataset. Same banquet, different people.'); return; }
-  if (a === 'restart') { if (el.dataset.confirm !== '1') { el.dataset.confirm = '1'; el.textContent = 'Tap again to erase your progress'; return; } S = fresh(S.seed); build(); render(); toast('Case restarted'); return; }
+  if (a === 'replay') { if (IC.Link.triesLeft((attempts()[S.level] || []).length) <= 0) return; S = fresh(IC.Link.data ? IC.Link.seed('banquet', 'banquet-2026') : 'banquet-' + Math.random().toString(36).slice(2, 8)); build(); render(); toast(IC.Link.data ? 'Same dataset as everyone on your link. Fresh start.' : 'New dataset. Same banquet, different people.'); return; }
+  if (a === 'restart') { if (S.scored && IC.Link.triesLeft((attempts()[S.level] || []).length) <= 0) return; if (el.dataset.confirm !== '1') { el.dataset.confirm = '1'; el.textContent = 'Tap again to erase your progress'; return; } S = fresh(S.seed); build(); render(); toast('Case restarted'); return; }
 });
 document.addEventListener('input', e => {
   const t = e.target;

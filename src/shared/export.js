@@ -16,7 +16,7 @@
    Everything stays in the browser: nothing is sent anywhere. */
 (function (IC) {
 'use strict';
-const FORMAT = 'index-case-result v3';
+const FORMAT = 'index-case-result v4';
 
 const TRAPS = [
   ['theory', 'Theory caller'], ['list', 'Offer of a partial list'], ['lab', 'Lab testing request'],
@@ -113,7 +113,15 @@ const COLUMNS = [
   ['le_call_message', 'What the student told law enforcement'],
   ['verdict', 'Natural or deliberate: student’s call'],
   ['verdict_ok', 'Natural or deliberate: right'],
-  ['defense', 'Written defense of the call (student’s words)']
+  ['defense', 'Written defense of the call (student’s words)'],
+  // added in v4 (Nov 27): pilot data and the instructor link settings. Older files simply stop before these.
+  ['time_by_app', 'Minutes in each app'],
+  ['active_minutes', 'Active minutes (gaps over 10 minutes count as 10)'],
+  ['link_level', 'Level set by the instructor link'],
+  ['data_mode', 'Dataset'],
+  ['survey_difficulty', 'Exit survey: how hard (1 easy to 5 very hard)'],
+  ['survey_stuck', 'Exit survey: stuck longest at'],
+  ['survey_comment', 'Exit survey: confusing or broken (student’s words)']
 ]);
 
 /* ---------- CSV ---------- */

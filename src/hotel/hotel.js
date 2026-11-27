@@ -17,7 +17,7 @@ const dl = (d, wd) => IC.hotelDayLabel(d, wd);
 
 function fresh(seed) {
   return {
-    v: 1, case: 'hotel', seed: seed || 'hotel-2026', level: null, startedAt: null, dec: {}, app: 'mail', mailOpen: 'm1', read: {},
+    v: 1, case: 'hotel', seed: seed || IC.Link.seed('hotel', 'hotel-2026'), level: null, startedAt: null, dec: {}, app: 'mail', mailOpen: 'm1', read: {},
     def: { required: [], anyOf: [], minAnyOf: 0, minAfterArrive: -1, maxAfterLeave: 0 },
     defApplied: false, defStats: null, defLockedAt: 0, defRevised: false,
     call: { step: 0, open: null, others: null }, outAdded: false, dupInData: false,
@@ -38,6 +38,8 @@ let S;
 try { S = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { S = null; }
 if (window.claude && window.claude.hot && window.claude.hot.data && window.claude.hot.data.S) S = window.claude.hot.data.S;
 if (!S || S.v !== 1 || S.case !== 'hotel') S = fresh();
+// A link that sets the level starts a new run if the saved one is at another level (finished runs stay in the record).
+if (IC.Link.level && S.level && S.level !== IC.Link.level) S = fresh();
 if (window.claude && window.claude.hot && window.claude.hot.snapshot) { try { window.claude.hot.snapshot(() => ({ S })); } catch (e) {} }
 
 let D;
@@ -84,10 +86,12 @@ function caseDay(m) { return Math.floor(m / 1440) + 1; }
 function advance(to) { if (to > S.clock) S.clock = to; }
 function shuffled(arr, salt) { const r = IC.prng(IC.hashSeed(S.seed + '-' + salt)); const a = arr.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
 function stay(p) { const a = dl(p.checkin), b = dl(p.checkout); return a + ' to ' + (a.slice(0, 3) === b.slice(0, 3) ? b.slice(4) : b); }
-const f2 = x => isFinite(x) ? x.toFixed(2) : '∞';
+const f2 = x => isFinite(x) ? x.toFixed(2) : x === Infinity ? '∞' : 'not defined';
+const fnum = x => isFinite(x) ? +x.toFixed(2) : null;
+const ci2 = (lo, hi) => isFinite(lo) && isFinite(hi) ? `${f2(lo)} to ${f2(hi)}` : 'not defined';
 function num(v) { if (v === null || v === undefined) return NaN; const s = String(v).replace('%', '').trim(); return s === '' ? NaN : Number(s); }
 function closeP(v, truth) { return Math.abs(num(v) - truth) <= 0.151; }
-function closeR(v, truth) { return isFinite(truth) && Math.abs(num(v) - truth) <= Math.max(0.011, 0.01 * truth); }
+function closeR(v, truth) { if (!isFinite(truth)) return IC.Link.isNA(v); return Math.abs(num(v) - truth) <= Math.max(0.011, 0.01 * truth); }
 
 /* ---------- truth from the engine ---------- */
 function truthExp(key) { const t = IC.twoByTwo(pop(), key); const o = IC.orWithCI(t); return { t, pc: t.a / (t.a + t.c) * 100, pk: t.b / (t.b + t.d) * 100, or: o.or, lo: o.lo, hi: o.hi, tbLo: o.tbLo, tbHi: o.tbHi }; }
@@ -188,17 +192,36 @@ function sendTrap(id) {
   render();
 }
 
+function rubricGroups(lv) {
+  const g = [
+    ['Case definition', 'how well your definition picks out the hotel-linked cases'],
+    ['Descriptive epidemiology', 'the pattern on your epi curve and what it means for the response'],
+    ['Measures of association', 'your hand-checked odds ratio, the source you pick and what an odds ratio can tell you' + (lv === 'ug' ? '' : ', plus which confidence intervals exclude 1')],
+    ['Confounding', 'your stratified tables and what you conclude from them' + (lv === 'ug' ? '' : ', including the Mantel-Haenszel ratio')],
+    ['Lab and environment', 'where you send water samples and how you read the results'],
+    ['Interviewing and communication', 'how you ask questions on the phone, the recommendations and bottom line in your briefing, your reply to pushback, and getting it in by the deadline'],
+    ['Field judgment', 'how you handle the mail and calls that come in along the way']
+  ];
+  if (lv === 'mha') g.push(['Resources', 'your budget request']);
+  if (lv === 'epi') { g.push(['Matched design', 'your analysis of controls matched on week of stay']); g.push(['Limitations', 'the limitations section you write']); }
+  return g;
+}
+const RUBRIC_BREACH = 'Agreeing to share the names of sick guests with people who have no need for them is a confidentiality breach.';
+const WRITTEN_NOTE = 'The game marks what you write by the points it covers. Your instructor can look at your words and change that mark.' + (IC.Link.level ? '' : ' The list shows the MPH level. Undergraduate skips the confidence intervals and the adjusted ratio, MHA adds a budget part, and the Epidemiology major level adds a written limitations part' + ' and a matched analysis' + '.');
 function viewStart() {
   const lv = [['ug', 'Undergraduate', 'Clean data, fewer traps, feedback after each step, formula cards.'],
     ['mph', 'MPH', 'All the traps, a duplicate report, odds ratios with confidence intervals and Mantel-Haenszel. The full review comes at the end.'],
     ['mha', 'MHA', 'The MPH analysis plus a budget request, with more weight on media, privacy and proportionate control steps.'],
     ['epi', 'Epidemiology major', 'Controls matched on week of stay, no hints, you choose what to stratify by, and you write the limitations.']];
-  const tries = attempts();
+  const tries = attempts(); const runsAt = k => (tries[k] || []).length;
+  const shown = lv.filter(([k]) => !IC.Link.level || k === IC.Link.level);
   return win('Case assignments · Epidemiology Program', '', `<div class="wbody">
     <div class="folder" style="max-width:760px"><span class="eyebrow">Case 02 · ${CASE.code}</span><h1 style="font-size:30px;margin:8px 0 6px">The Hotel</h1><p style="margin:0;max-width:60ch">A hospital has three patients with Legionnaires’ disease, and all three stayed at the same hotel in September. More reports are coming in. Too many guests stayed there to interview everyone, so this one is a case-control study.</p></div>
-    <h2 style="font-size:18px">Pick your level</h2>
-    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px">${lv.map(([k, n, d]) => `<button class="opt" data-act="level" data-v="${k}" style="flex-direction:column;align-items:flex-start;text-align:left;background:var(--win);color:var(--fg)"><b style="font-size:17px">${n}</b><span class="small muted">${d}</span>${tries[k] && tries[k].length ? `<span class="small muted">First score: ${tries[k][0].score} · ${tries[k].length} ${tries[k].length === 1 ? 'attempt' : 'attempts'}</span>` : ''}</button>`).join('')}</div>
+    ${IC.Link.startNoteHTML(IC.Link.level ? runsAt(IC.Link.level) : 0)}
+    <h2 style="font-size:18px">${IC.Link.level ? 'Your level' : 'Pick your level'}</h2>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px">${shown.map(([k, n, d]) => `<button class="opt" data-act="level" data-v="${k}"${IC.Link.triesLeft(runsAt(k)) <= 0 ? ' disabled aria-disabled="true"' : ''} style="flex-direction:column;align-items:flex-start;text-align:left;background:var(--win);color:var(--fg)"><b style="font-size:17px">${n}</b><span class="small muted">${d}</span>${tries[k] && tries[k].length ? `<span class="small muted">First score: ${tries[k][0].score} · ${tries[k].length} ${tries[k].length === 1 ? 'attempt' : 'attempts'}</span>` : ''}</button>`).join('')}</div>
     <p class="small muted" style="margin:0">Your level stays fixed for this run. Your first score at each level is kept, even if you replay. The hotel, the people and every number in this case are made up for teaching.</p>
+    ${IC.Link.rubricHTML(rubricGroups(IC.Link.level || 'mph'), RUBRIC_BREACH, WRITTEN_NOTE)}
     ${IC.Export.panelHTML({ compact: true })}</div>`);
 }
 function attempts() { try { return JSON.parse(localStorage.getItem(KEY + '-attempts') || '{}'); } catch (e) { return {}; } }
@@ -282,7 +305,7 @@ function viewMail() {
 }
 function pushbackHTML() {
   const f = truthExp('spa'), st = truthStrat(); const cat = stratCat();
-  const ci = isU() ? '' : ` (95% CI ${f2(f.lo)} to ${f2(f.hi)})`;
+  const ci = isU() ? '' : ` (95% CI ${ci2(f.lo, f.hi)})`;
   const opts = [
     ['a', cat === 'notind' ? `Cases had ${f2(f.or)} times the odds of spa use that controls had${ci}. Once spa use is held steady, the pool’s link goes away (adjusted ${f2(st.mhOr)}). Closing the spa now is cheap and reversible.` : `The spa is the main source: odds ratio ${f2(f.or)}${ci}. The pool keeps a smaller adjusted link (${f2(st.mhOr)}), which fits mist from the spa drifting over the pool room. Close the spa now; it’s cheap and reversible.`],
     ['b', `${f.pc.toFixed(0)}% of cases used the spa, more than any other exposure, and the lab found Legionella in it.`],
@@ -419,7 +442,8 @@ function viewLab() {
   if (!S.env.sent) {
     env = `<fieldset><legend>Environmental sampling plan: what should the field team sample at the hotel?</legend><p class="small muted" style="margin:0 0 8px;max-width:66ch">The state lab runs a PCR screen first (about a day), then culture and sequencing (1 to 2 weeks). Sampling early gets results sooner.${hint(' Think about where water turns into mist people breathe.')}</p><div class="checks" style="grid-template-columns:repeat(auto-fill,minmax(260px,1fr))">${SITES.map(([k, t]) => `<label><input type="checkbox" data-site="${k}" ${S.env.sites[k] ? 'checked' : ''}>${t}</label>`).join('')}</div><div class="row" style="margin-top:10px"><button class="btn primary" data-act="sendenv">Send the sampling plan</button><span class="small muted">Collecting samples takes about 30 minutes of your day.</span></div></fieldset>`;
   } else if (!envPosted()) {
-    env = `<div class="note">Samples collected ${fmtClock(S.env.sentAt)} from ${SITES.filter(([k]) => S.env.sites[k]).map(([, t]) => t.split(':')[0].toLowerCase()).join(', ')}. PCR results are expected about ${fmtClock(S.env.sentAt + ENV_LAG)}.</div>`;
+    const due = S.env.sentAt + ENV_LAG;
+    env = `<div class="note">Samples collected ${fmtClock(S.env.sentAt)} from ${SITES.filter(([k]) => S.env.sites[k]).map(([, t]) => t.split(':')[0].toLowerCase()).join(', ')}. PCR results are expected about ${fmtClock(S.env.sentAt + ENV_LAG)}.</div> ${S.brief.sent ? '' : `<div class="row" style="margin-top:8px"><button class="btn" data-act="envwait">Wait for the results</button><span class="small muted">Moves your clock to ${fmtClock(due)}${due > DUE ? ', after the briefing deadline' : ''}.</span></div>`}`;
   } else {
     const er = SITES.filter(([k]) => S.env.sites[k]).map(([k, t]) => `<tr><td>${t.split(':')[0]}</td><td>${SITE_RESULT[k][0]}</td><td><span class="pill ${SITE_RESULT[k][1] === 'pos' ? 'warn' : ''}" style="margin:0">Preliminary</span></td></tr>`).join('');
     const ER = [['consistent', 'The spa result fits the epidemiology. Low-level Legionella in one showerhead isn’t unusual in building water and needs follow-up, but the case-control data don’t point to rooms. Culture and sequencing will show whether the spa strain matches the patients.'], ['showers', 'The showerhead result means the building water is a second source. Flush every room and add it to the briefing as a cause.'], ['proof', 'The spa PCR proves the spa caused the outbreak. Culture and sequencing aren’t needed.'], ['nothing', 'PCR results are preliminary, so they don’t tell us anything yet.']];
@@ -453,6 +477,7 @@ function viewTables() {
   const hand = `<section class="food" style="padding:16px;display:flex;flex-direction:column;gap:12px"><div><span class="eyebrow">Check one by hand</span><h2 style="font-size:20px;margin-top:4px">Pool</h2><p class="muted small" style="margin:4px 0 0;max-width:66ch">The software fills in everything else. Work this row yourself: ${t0.a} of ${t0.a + t0.c} cases used the pool (a = ${t0.a}, c = ${t0.c}); ${t0.b} of ${t0.b + t0.d} controls did (b = ${t0.b}, d = ${t0.d}).</p>
     ${isU() ? '<div class="note"><b>Formula card.</b> Percent exposed = exposed ÷ everyone in that column × 100. Odds ratio = (a × d) ÷ (b × c). In a case-control study you picked how many controls to have, so attack rates don’t mean anything here.</div>' : ''}
     ${ci && !isE() ? '<div class="note"><b>Confidence interval.</b> Woolf method: exp(ln OR ± 1.96 × SE), SE = √(1/a + 1/b + 1/c + 1/d). The calculator has ln, exp and √.</div>' : ''}</div>
+    ${!T.done && (!isFinite(truthExp(HAND).or) || (!isU() && !isFinite(truthExp(HAND).lo + truthExp(HAND).hi))) ? `<p class="note" style="margin:0">With an empty cell in this row, a ratio or its interval can’t be calculated. Type NA where that happens.</p>` : ''}
     <div class="mrow">${isU() ? inp('pc', 'Cases exposed (%)') + inp('pk', 'Controls exposed (%)') : ''}${inp('or', 'Odds ratio')}${ci ? inp('lo', '95% CI, lower') + inp('hi', '95% CI, upper') : ''}</div>
     ${T.msg ? `<div class="note ${T.done ? 'good' : 'warn'}">${T.msg}</div>` : ''}
     ${T.done ? '' : '<div class="row"><button class="btn primary" data-act="checkhand">Check my pool row</button></div>'}</section>`;
@@ -485,6 +510,7 @@ function viewStrat() {
   const opts = shuffled([['notind', 'The pool is not an independent risk. Its crude link came from people who also used the spa.'], ['partial', 'Some of the pool’s link is confounding, but an association remains after adjusting. Keep it on the list and check it.'], ['both', 'The pool is a second source of the outbreak, as important as the spa.'], ['spaconf', 'The spa’s effect is confounded by the pool.']], 'interp');
   return `<section class="food" style="padding:16px;display:flex;flex-direction:column;gap:14px">${head}
     <div class="row" style="align-items:flex-start;gap:24px">${stratTable(tx.strata[1], 'Used the spa', 'Used the pool')}${stratTable(tx.strata[0], 'Didn’t use the spa', 'Used the pool')}</div>
+    ${[tx.strata[1], tx.strata[0]].some(g => !isFinite(IC.oddsRatio(g).or)) && !s.tablesOk ? `<p class="note" style="margin:0">${IC.Link.NA_NOTE}</p>` : ''}
     <div class="mrow" style="max-width:520px;grid-template-columns:repeat(${isU() ? 2 : 3},minmax(110px,1fr))"><label>Pool OR, spa users<input type="text" inputmode="decimal" data-bind="strat.or1" value="${esc(s.or1)}" ${ro}></label><label>Pool OR, non-users<input type="text" inputmode="decimal" data-bind="strat.or0" value="${esc(s.or0)}" ${ro}></label>${isU() ? '' : `<label>Mantel-Haenszel adjusted OR<input type="text" inputmode="decimal" data-bind="strat.mh" value="${esc(s.mh || '')}" ${ro}></label>`}</div>
     ${s.tablesOk ? `<fieldset><legend>What does that tell you?</legend><div style="display:grid;gap:8px">${opts.map(([v, t]) => `<label class="opt"><input type="radio" name="interp" value="${v}" data-bind="strat.interp" ${s.interp === v ? 'checked' : ''} ${s.done ? 'disabled' : ''}><span>${t}</span></label>`).join('')}</div></fieldset>` : ''}
     ${s.msg ? `<div class="note ${s.done ? (S.pts.interp >= 10 ? 'good' : 'warn') : s.tablesOk ? 'good' : 'warn'}">${s.msg}</div>` : ''}
@@ -537,7 +563,7 @@ function viewBrief() {
   const veh = S.tab.vehicle; const vn = EXPOS.find(f => f[0] === veh)[1]; const f = truthExp(veh);
   const b = S.brief; const mt = isE() ? matchTruth() : null;
   const envLine = envPosted() && S.env.done ? (S.env.sites.spa ? ' A preliminary PCR screen found <i>Legionella</i> DNA in the spa; culture and sequencing are pending.' : ' Environmental results so far don’t include the spa.') : ' Environmental results are pending.';
-  const finding = `Cases had ${f2(f.or)} times the odds of ${vn.toLowerCase()} exposure that controls had${isU() ? '' : ` (95% CI ${f2(f.lo)} to ${f2(f.hi)})`}${mt && veh === 'spa' ? `; ${f2(mt.mh)} after accounting for matching on week` : ''}. ${INTERP_LINE[S.strat.interp]} Sputum from ${D.reports.filter(p => p.cx === 1 && (S.outAdded || !p.outstate)).length} patients grew <i>Legionella pneumophila</i> serogroup 1.${envLine}`;
+  const finding = `Cases had ${f2(f.or)} times the odds of ${vn.toLowerCase()} exposure that controls had${isU() ? '' : ` (95% CI ${ci2(f.lo, f.hi)})`}${mt && veh === 'spa' ? `; ${f2(mt.mh)} after accounting for matching on week` : ''}. ${INTERP_LINE[S.strat.interp]} Sputum from ${D.reports.filter(p => p.cx === 1 && (S.outAdded || !p.outstate)).length} patients grew <i>Legionella pneumophila</i> serogroup 1.${envLine}`;
   const ta = (bind, label, rows) => `<label style="display:flex;flex-direction:column;gap:6px;font-weight:600;font-size:14px">${label}<textarea data-bind="${bind}" rows="${rows || 3}" ${b.sent ? 'readonly' : ''}>${esc(S.brief[bind.split('.')[1]] || '')}</textarea></label>`;
   const on = cs.map(p => p.onset);
   return win('New message · Briefing', b.sent ? 'sent' : 'draft', `<div class="wbody">
@@ -591,6 +617,7 @@ function viewDebrief() {
   if (S.call.open === false) { const fixed = IC.oddsRatio(IC.twoByTwo(pop().map(q => Object.assign({}, q, { spa: q.spa0 !== undefined ? q.spa0 : q.spa })), 'spa')).or; notes.push(`Your leading question went into the field team’s script. Two cases who never used the spa “remembered” it, which pushed its odds ratio to ${f2(truthExp('spa').or)}. Without that recall bias it was ${f2(fixed)}.`); }
   if (!S.call.others) notes.push('You didn’t ask who else got sick. Three out-of-state conference attendees with Legionnaires’ never made it into your data.');
   if (S.dupInData) notes.push(`You counted ${D.dup.first} ${D.dup.last} twice, once for each hospital. Same patient, two rows, both in your spa column.`);
+  if (S.env.sent && !S.env.done) notes.push('You never added the field results to your case file, so that half of the lab and environment score stayed at zero. When a result matters to your briefing, the lab portal lets you wait for it.');
   if (S.env.sent && !S.env.sites.spa) notes.push('Your sampling plan left out the spa, the one place the epidemiology pointed to.');
   if (S.env.sent && S.env.sites.tap1 && Object.values(S.env.sites).filter(Boolean).length <= 2) notes.push('Tap water from one room says little about a building. Sample where water turns to mist: spas, showers, fountains, cooling towers.');
   const BADP = { pool: 'blame the pool', hotel: 'close the whole hotel', abx: 'give everyone antibiotics', boil: 'boil their water' };
@@ -619,14 +646,15 @@ function viewDebrief() {
   const f = truthExp('spa'); const sx = truthStrat();
   return win('After-action review', 'Case closed', `<div class="wbody" style="display:flex;flex-direction:row;flex-wrap:wrap;gap:24px;align-items:flex-start">
     <div class="folder" style="flex:1 1 320px;min-width:0"><span class="stamp">CLOSED</span><h1 style="font-size:28px;margin:14px 0 10px">The Hotel</h1>
-    <dl style="margin:0;display:grid;grid-template-columns:130px minmax(0,1fr);gap:8px 12px"><dt class="muted">Agent</dt><dd style="margin:0"><i>Legionella pneumophila</i> serogroup 1</dd><dt class="muted">Source</dt><dd style="margin:0">Spa (hot tub)</dd><dt class="muted">Cases</dt><dd style="margin:0" class="mono">${cases().length} cases · ${controls().length} controls</dd><dt class="muted">Key measure</dt><dd style="margin:0" class="mono">OR ${f2(f.or)} (${f2(f.lo)} to ${f2(f.hi)})</dd><dt class="muted">Pool</dt><dd style="margin:0" class="mono">crude ${f2(sx.crudeOr)}, adjusted ${f2(sx.mhOr)}</dd></dl></div>
+    <dl style="margin:0;display:grid;grid-template-columns:130px minmax(0,1fr);gap:8px 12px"><dt class="muted">Agent</dt><dd style="margin:0"><i>Legionella pneumophila</i> serogroup 1</dd><dt class="muted">Source</dt><dd style="margin:0">Spa (hot tub)</dd><dt class="muted">Cases</dt><dd style="margin:0" class="mono">${cases().length} cases · ${controls().length} controls</dd><dt class="muted">Key measure</dt><dd style="margin:0" class="mono">OR ${f2(f.or)} (${ci2(f.lo, f.hi)})</dd><dt class="muted">Pool</dt><dd style="margin:0" class="mono">crude ${f2(sx.crudeOr)}, adjusted ${f2(sx.mhOr)}</dd></dl></div>
     <div style="flex:2 1 420px;min-width:0;display:flex;flex-direction:column;gap:14px">
     <div class="row" style="justify-content:space-between"><div class="who"><span class="av" style="background:#6B5BA8">SV</span><div><b>Supervisor</b><div class="small muted">Fri 4:30 PM · ${LEVEL_NAMES[S.level] || ''} · attempt ${tries.length}${tries.length > 1 ? `, first score ${tries[0].score}` : ''}</div></div></div><div style="text-align:right"><div class="mono" style="font-size:36px;font-weight:600;line-height:1">${total}</div><div class="small muted">of 100</div></div></div>
     <div>${groups.map(([n, w, v]) => `<div class="skill"><span>${n} <span class="muted small">· ${w}</span></span><span class="bar" aria-hidden="true"><i style="width:${v * 5}%"></i></span><span class="mono" style="text-align:right">${v}/20</span></div>`).join('')}</div>
     <ul style="margin:0;padding-left:20px;display:grid;gap:6px;max-width:66ch">${notes.map(n => `<li>${esc(n)}</li>`).join('')}</ul>
     <h2 style="font-size:17px;margin-top:6px">Your calls and emails</h2><ul style="margin:0;padding-left:20px;display:grid;gap:6px;max-width:66ch">${trapRows}</ul>
     ${isE() && S.brief.limits ? `<div class="note"><span class="eyebrow">Your limitations section</span><br>${esc(S.brief.limits)}<br><span class="small muted">${limNote()}</span></div>` : ''}
-    <div class="row"><button class="btn primary" data-act="replay">Replay with a new dataset</button><button class="btn" data-act="restart">Start this case over</button></div>
+    ${IC.Link.triesLeft(tries.length) > 0 ? `<div class="row"><button class="btn primary" data-act="replay">${IC.Link.data ? 'Replay this case' : 'Replay with a new dataset'}</button><button class="btn" data-act="restart">Start this case over</button></div>` : `<p class="small muted" style="margin:0">You’ve used the ${IC.Link.tries === 1 ? 'one run' : IC.Link.tries + ' runs'} your instructor allowed at this level.</p>`}
+    ${IC.Pilot.surveyHTML(S, APPS.map(([k, l]) => [k, l]))}
     ${IC.Export.panelHTML()}</div></div>`);
 }
 function limNote() {
@@ -652,17 +680,18 @@ function buildRecord(total, groups, notes, breach) {
       interview: { openQuestion: S.call.open, askedWhoElse: S.call.others },
       epiCurve: { binDays: S.curve.bin, shape: S.curve.shape, meaning: S.curve.meaning },
       environment: { sitesSampled: SITES.filter(([k]) => S.env.sites[k]).map(([k]) => k), sentAt: S.env.sent ? fmtClock(S.env.sentAt) : null, reading: S.env.read || null },
-      caseControl: { handRow: HAND, enteredOR: S.tab.or, enteredLower: S.tab.lo, enteredUpper: S.tab.hi, enteredPctCases: S.tab.pc, enteredPctControls: S.tab.pk, trueOR: +tr.or.toFixed(2), handTries: S.tab.tries, mostLikelySource: S.tab.vehicle, ciExcludes1: EXPOS.filter(([k]) => S.tab.excl[k]).map(([k]) => k), orMeaning: S.tab.mean },
-      confounding: { stratifiedBy: isE() ? S.strat.by : 'spa', enteredOR1: S.strat.or1, enteredOR0: S.strat.or0, enteredMH: S.strat.mh, conclusion: S.strat.interp, trueMH: +truthStrat().mhOr.toFixed(2) },
-      matching: mt ? { enteredMH: S.match.mh, trueMH: +mt.mh.toFixed(2), crudeOR: +mt.crude.toFixed(2), conclusion: S.match.interp } : null,
+      caseControl: { handRow: HAND, enteredOR: S.tab.or, enteredLower: S.tab.lo, enteredUpper: S.tab.hi, enteredPctCases: S.tab.pc, enteredPctControls: S.tab.pk, trueOR: fnum(tr.or), handTries: S.tab.tries, mostLikelySource: S.tab.vehicle, ciExcludes1: EXPOS.filter(([k]) => S.tab.excl[k]).map(([k]) => k), orMeaning: S.tab.mean },
+      confounding: { stratifiedBy: isE() ? S.strat.by : 'spa', enteredOR1: S.strat.or1, enteredOR0: S.strat.or0, enteredMH: S.strat.mh, conclusion: S.strat.interp, trueMH: fnum(truthStrat().mhOr) },
+      matching: mt ? { enteredMH: S.match.mh, trueMH: fnum(mt.mh), crudeOR: fnum(mt.crude), conclusion: S.match.interp } : null,
       briefing: { recommendations: RECS.filter(([k]) => S.brief.recs[k]).map(([k, t]) => t), budget: S.level === 'mha' ? BUDGET.filter(([k]) => S.brief.budget[k]).map(([k, t, c]) => ({ item: t, cost: c })) : null, budgetTotal: S.level === 'mha' ? budgetTotal() : null, bottomLine: S.brief.bottom, limitations: S.brief.limits || null, otherNotes: S.brief.text || null, sentAt: S.brief.sent ? fmtClock(S.brief.sentAt) : null, late: S.brief.sentAt > DUE, pushbackReply: S.brief.push }
     },
+    pilot: IC.Pilot.cols(S, Object.fromEntries(APPS.map(([k, l]) => [k, l]).concat([['debrief', 'Review']]))),
     decisions: seenTraps().map(t => { const o = t.opts.find(x => x[0] === S.dec[t.id]); return { id: t.id, from: t.from, subject: t.subj, choice: o ? o[1] : null, points: o ? o[2] : 0, max: 2 }; }),
     reviewNotes: notes,
     truth: {
       curveShape: 'continuous', curveMeaning: 'ongoing', source: 'spa', confounding: stratCat(), envReading: 'consistent', matching: mt ? matchCorrect() : null,
       ciExcludes1: isU() ? null : EXPOS.filter(([k]) => truthExp(k).lo > 1).map(([k]) => k),
-      hand: { or: +tr.or.toFixed(2), lo: +tr.lo.toFixed(2), hi: +tr.hi.toFixed(2), pc: +tr.pc.toFixed(1), pk: +tr.pk.toFixed(1) }
+      hand: { or: fnum(tr.or), lo: fnum(tr.lo), hi: fnum(tr.hi), pc: +tr.pc.toFixed(1), pk: +tr.pk.toFixed(1) }
     }
   };
 }
@@ -694,7 +723,7 @@ function rowOf(rec) {
     curve_reading: MEAN_OPT[cu.meaning] || null, curve_reading_ok: cu.meaning ? cu.meaning === 'ongoing' : null,
     measure: 'Odds ratio', hand_exposure: cc.handRow ? ex(cc.handRow) : null,
     hand_pcts: (cc.enteredPctCases || cc.enteredPctControls) ? `Cases ${cc.enteredPctCases}%, controls ${cc.enteredPctControls}%${h ? ` (true ${h.pc}%, ${h.pk}%)` : ''}` : null,
-    hand_ratio: cc.enteredOR, hand_ratio_true: cc.trueOR, hand_ci: ci ? `${cc.enteredLower || ''} to ${cc.enteredUpper || ''}` : null, hand_ci_true: ci && h ? `${h.lo.toFixed(2)} to ${h.hi.toFixed(2)} (Woolf)` : null, hand_tries: cc.handTries,
+    hand_ratio: cc.enteredOR, hand_ratio_true: cc.trueOR, hand_ci: ci ? `${cc.enteredLower || ''} to ${cc.enteredUpper || ''}` : null, hand_ci_true: ci && h ? `${ci2(h.lo, h.hi)} (Woolf)` : null, hand_tries: cc.handTries,
     source_picked: cc.mostLikelySource ? ex(cc.mostLikelySource) : null, source_true: ex('spa'), source_ok: cc.mostLikelySource ? cc.mostLikelySource === 'spa' : null,
     ci_excl: ci ? (cc.ciExcludes1 || []).map(ex) : null, ci_excl_true: ci && T.ciExcludes1 ? T.ciExcludes1.map(ex) : null,
     strat_by: cf.stratifiedBy ? ex(cf.stratifiedBy) : null, strat_entered: (cf.enteredOR1 || cf.enteredOR0) ? `Spa users ${cf.enteredOR1}, non-users ${cf.enteredOR0}` : null,
@@ -706,10 +735,20 @@ function rowOf(rec) {
     bottom_line: br.bottomLine || null, limitations: br.limitations || null, other_notes: br.otherNotes || null,
     brief_sent: br.sentAt || null, brief_late: br.sentAt ? !!br.late : null, pushback: PUSH_LABEL[br.pushbackReply] || null,
     review_notes: (rec.reviewNotes || []).join(' | ')
-  }, X.groupCols(rec.groups), X.trapCols(rec.decisions));
+  }, X.groupCols(rec.groups), X.trapCols(rec.decisions), rec.pilot || {});
 }
 window.ICExport = {
   caseId: CASE.id, caseTitle: CASE.title,
+  // exit survey answers go onto this run's saved record (shared/pilot.js)
+  annotate: fields => {
+    S.survey = fields;
+    const extra = { survey_difficulty: fields.difficulty || null, survey_stuck: fields.stuck || null, survey_comment: fields.comment || null };
+    const put = r => { if (!r) return; if (r.row) Object.assign(r.row, extra); else r.pilot = Object.assign(r.pilot || {}, extra); };
+    const a = attempts(); const list = a[S.level] || []; const fin = S.result && S.result.finishedAt;
+    put(list.find(r => r && r.finishedAt === fin) || list[list.length - 1]); put(S.result);
+    try { localStorage.setItem(KEY + '-attempts', JSON.stringify(a)); } catch (e) {}
+    render(); const h = $('pilot-h'); if (h) { h.tabIndex = -1; h.focus({ preventScroll: true }); }
+  },
   attempts: () => { const a = attempts(); return Object.keys(a).reduce((out, k) => out.concat(a[k]), []); },
   current: () => S.result || null,
   rows: () => {
@@ -735,6 +774,7 @@ function render() {
   const fk = focusKey(document.activeElement);
   const oldNotes = new Set([...$('win').querySelectorAll('.note, .b.them')].map(n => n.textContent));
   const view = (S.level || '') + ':' + S.app;
+  IC.Pilot.track(S);
   $('win').innerHTML = !S.level ? viewStart() : (VIEWS[S.app] || viewMail)();
   renderBar(); renderSide();
   renderCalc();
@@ -814,11 +854,11 @@ function checkHand() {
   if (isU()) { ok.pc = closeP(T.pc, tr.pc); ok.pk = closeP(T.pk, tr.pk); }
   else {
     const near = (v, x) => Math.abs(num(v) - x) <= Math.max(0.06, 0.02 * x);
-    ok.ci = (near(T.lo, tr.lo) && near(T.hi, tr.hi)) || (near(T.lo, tr.tbLo) && near(T.hi, tr.tbHi));
+    ok.ci = !isFinite(tr.lo) || !isFinite(tr.hi) ? IC.Link.isNA(T.lo) && IC.Link.isNA(T.hi) : (near(T.lo, tr.lo) && near(T.hi, tr.hi)) || (near(T.lo, tr.tbLo) && near(T.hi, tr.tbHi));
   }
   if (Object.values(ok).every(Boolean)) {
     T.done = true; S.pts.hand = T.tries === 1 ? 10 : 5;
-    T.msg = `Right. Cases had ${tr.or.toFixed(2)} times the odds of pool use that controls had${isU() ? '' : `, 95% CI ${tr.lo.toFixed(2)} to ${tr.hi.toFixed(2)}`}. Now read the whole table.`;
+    T.msg = `Right. Cases had ${f2(tr.or)} times the odds of pool use that controls had${isU() ? '' : `, 95% CI ${ci2(tr.lo, tr.hi)}`}. Now read the whole table.`;
   } else if (isE()) T.msg = 'Not right yet. Recheck your arithmetic.';
   else if (isU() && (!ok.pc || !ok.pk)) { const v = num(!ok.pc ? T.pc : T.pk); T.msg = v > 0 && v < 1 ? 'Enter percents, like 62.5, not 0.625.' : 'Percent exposed = exposed ÷ everyone in that column (cases, or controls), times 100.'; }
   else if (!ok.or) { const v = num(T.or); T.msg = Math.abs(v - 1 / tr.or) <= Math.max(0.011, 0.01 / tr.or) ? `${esc(T.or)} is upside down. Odds ratio = (a × d) ÷ (b × c), with a = exposed cases.` : 'Odds ratio = (a × d) ÷ (b × c): exposed cases times unexposed controls, over exposed controls times unexposed cases. Round to two decimals.'; }
@@ -926,7 +966,7 @@ document.addEventListener('click', e => {
   if (a === 'calc') { S.calcOpen = !S.calcOpen; render(); if (S.calcOpen) { const i = $('calcin'); if (i) i.focus(); } return; }
   if (a === 'theme') { const r = document.documentElement; const dark = r.dataset.theme ? r.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches; r.dataset.theme = dark ? 'light' : 'dark'; return; }
   if (a === 'lockdef') return lockDef();
-  if (a === 'level') { S.level = el.dataset.v; S.startedAt = new Date().toISOString(); S.app = 'mail'; render(); return; }
+  if (a === 'level') { if (el.disabled || (IC.Link.level && el.dataset.v !== IC.Link.level) || IC.Link.triesLeft((attempts()[el.dataset.v] || []).length) <= 0) return; S.level = el.dataset.v; S.startedAt = new Date().toISOString(); S.app = 'mail'; render(); return; }
   if (a === 'trap') return sendTrap(id);
   if (a === 'callstart') { S.call.step = 1; render(); return; }
   if (a === 'callq') { S.call.open = el.dataset.v === 'open'; S.pts.open = S.call.open ? 3 : 0; S.call.step = 2; syncData(); render(); return; }
@@ -936,6 +976,7 @@ document.addEventListener('click', e => {
   if (a === 'labseen') { S.labSeen = true; render(); return; }
   if (a === 'revisedef') return reviseDef();
   if (a === 'sendenv') return sendEnv();
+  if (a === 'envwait') { if (!S.env.sent || envPosted()) return; advance(S.env.sentAt + ENV_LAG - (S.delay || 0)); S.app = 'lab'; toast('Results are in.'); render(); return; }
   if (a === 'envread') return envRead(el.dataset.v === 'none');
   if (a === 'checkhand') return checkHand();
   if (a === 'readtab') return readTab();
@@ -946,8 +987,8 @@ document.addEventListener('click', e => {
   if (a === 'matchinterp') return matchInterp();
   if (a === 'sendbrief') return sendBrief();
   if (a === 'push') return sendPush();
-  if (a === 'replay') { S = fresh('hotel-' + Math.random().toString(36).slice(2, 8)); build(); render(); toast('New dataset. Same hotel, different guests.'); return; }
-  if (a === 'restart') { if (el.dataset.confirm !== '1') { el.dataset.confirm = '1'; el.textContent = 'Tap again to erase your progress'; return; } S = fresh(S.seed); build(); render(); toast('Case restarted'); return; }
+  if (a === 'replay') { if (IC.Link.triesLeft((attempts()[S.level] || []).length) <= 0) return; S = fresh(IC.Link.data ? IC.Link.seed('hotel', 'hotel-2026') : 'hotel-' + Math.random().toString(36).slice(2, 8)); build(); render(); toast(IC.Link.data ? 'Same dataset as everyone on your link. Fresh start.' : 'New dataset. Same hotel, different guests.'); return; }
+  if (a === 'restart') { if (S.scored && IC.Link.triesLeft((attempts()[S.level] || []).length) <= 0) return; if (el.dataset.confirm !== '1') { el.dataset.confirm = '1'; el.textContent = 'Tap again to erase your progress'; return; } S = fresh(S.seed); build(); render(); toast('Case restarted'); return; }
 });
 document.addEventListener('input', e => {
   const t = e.target;
