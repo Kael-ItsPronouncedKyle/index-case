@@ -234,5 +234,5 @@ document.addEventListener('click', async e => {
     : 'This page can’t save files here. Use “Show it as text” below and copy it instead.');
 });
 
-IC.Export = { FORMAT, COLUMNS, TRAPS, csv, cell, panelHTML, yn, minutesBetween, groupCols, trapCols, numberRuns, fileName };
+IC.Export = { FORMAT, COLUMNS, TRAPS, csv, cell, panelHTML, yn, minutesBetween, groupCols, trapCols, numberRuns, fileName, getStudent, setStudent };
 })(typeof IC !== 'undefined' ? IC : (window.IC = window.IC || {}));

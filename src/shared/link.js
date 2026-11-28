@@ -70,5 +70,7 @@ function startNoteHTML(doneAtLevel) {
 function isNA(v) { return /^\s*(na|n\/a|nan|inf|infinity|∞|undefined|not defined|none|-|—)\s*\.?\s*$/i.test(String(v == null ? '' : v)); }
 const NA_NOTE = 'One of these tables has an empty cell, so its ratio can’t be calculated. Type NA for that one.';
 
-IC.Link = { isNA, NA_NOTE, LEVELS, NAMES, level, data, tries, seed, dataMode, query, triesLeft, rubricHTML, startNoteHTML };
+// Told once on the start screen: the case clock only moves when the student acts.
+const CLOCK_NOTE = 'The case clock moves when you act, like locking a definition or making calls. Reading and thinking don’t use any time.';
+IC.Link = { CLOCK_NOTE, isNA, NA_NOTE, LEVELS, NAMES, level, data, tries, seed, dataMode, query, triesLeft, rubricHTML, startNoteHTML };
 })(typeof IC !== 'undefined' ? IC : (window.IC = window.IC || {}));

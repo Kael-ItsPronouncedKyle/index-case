@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<link rel="icon" href="data:,">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <script>window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };</script>
@@ -174,7 +175,7 @@ p { margin: 0; }
       <h2 id="np-title">How it works</h2>
       <ol>
         <li>Open a case</li>
-        <li>Pick your level</li>
+        <li id="step-level">Pick your level</li>
         <li>Work the outbreak</li>
         <li>Brief the health officer before the deadline</li>
       </ol>
@@ -201,5 +202,6 @@ p { margin: 0; }
   var lv = names[(keep.get('level') || '').toLowerCase()];
   var n = document.getElementById('link-note');
   if (n && lv) { n.textContent = 'Your instructor set these cases to the ' + lv + ' level.'; n.hidden = false; }
+  var st = document.getElementById('step-level'); if (st && lv) st.textContent = 'Type your name and start at the ' + lv + ' level';
 })();
 </script>

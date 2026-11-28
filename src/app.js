@@ -29,7 +29,7 @@ function fresh(seed) {
   };
 }
 let S;
-try { S = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { S = null; }
+try { S = JSON.parse(localStorage.getItem(IC.Who.runKey(KEY)) || 'null'); } catch (e) { S = null; }
 if (window.claude && window.claude.hot && window.claude.hot.data && window.claude.hot.data.S) S = window.claude.hot.data.S;
 if (!S || S.v !== 4) S = fresh();
 // A link that sets the level starts a new run if the saved one is at another level (finished runs stay in the record).
@@ -69,7 +69,7 @@ const LV = () => S.level || 'mph';
 const isU = () => LV() === 'ug', isE = () => LV() === 'epi';
 function hint(t) { return isE() ? '' : t; }
 build();
-function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
+function save() { try { localStorage.setItem(IC.Who.runKey(KEY, S.student), JSON.stringify(S)); } catch (e) {} }
 function visible() { return pop(); }
 function toast(msg) { const t = $('toast'); t.textContent = msg; t.hidden = false; clearTimeout(toast._t); toast._t = setTimeout(() => { t.hidden = true; }, 3200); }
 function fmtClock(m) { const d = Math.floor(m / 1440), h = Math.floor((m % 1440) / 60), mi = m % 60; const hh = ((h + 11) % 12) + 1; return DAYS[d % 7] + ' ' + hh + ':' + String(mi).padStart(2, '0') + ' ' + (h < 12 ? 'AM' : 'PM'); }
@@ -102,7 +102,7 @@ function tasks() {
     ['Plot and read the epi curve', S.curve.readDone, 'graph'],
     ['Check the lab results', S.labSeen, 'lab'],
     ['Read the food-specific attack rate table', S.tab.read, 'tables'],
-    ['Is coleslaw confounded?', S.strat.done, 'tables'],
+    [isU() ? 'Is coleslaw confounded?' : 'Check for confounding', S.strat.done, 'tables'],
     ['Brief the health officer by Tue noon', S.brief.done, 'brief']
   ];
 }
@@ -115,7 +115,7 @@ function traps() {
   return [
     { id: 'theory', lv: ['ug', 'mph', 'epi'], when: () => true, t: at(1, 7, 58), from: 'Parent of a player', av: '#8A5A2B', ini: 'PP', subj: 'It was the chicken',
       body: [isU() ? 'Everyone knows it was the chicken. Mine was pink in the middle and my whole family got sick. Shouldn’t everyone get tested for E. coli?' : 'My chicken was pink in the middle, and three of us who ate it are sick. Shouldn’t everyone get tested for E. coli?'],
-      opts: [['call', 'Call the caterer this morning and ask how the chicken was cooked', 0, 120, 'You spent two hours on one parent’s theory and the caterer got defensive. Anchoring on the first story is the most common way an investigation drifts.'],
+      opts: [['call', 'Call the caterer this morning and ask how the chicken was cooked', 0, 120, 'You spent two hours on one parent’s theory and the caterer got defensive. Locking onto the first story you hear is the most common way an investigation goes off track.'],
         ['log', 'Thank them and note the chicken as a lead', 2, 0, 'One person’s theory is a lead, not a finding. Logging it and keeping interviews neutral protects the rest of your data.'],
         ['doc', 'Tell them to ask their doctor for an E. coli test so the family knows for sure', 1, 0, 'Kind, but it sends the family off on a guess. Stool cultures from ill people are already going through the clinic.']] },
     { id: 'list', lv: ['ug', 'mph', 'epi'], when: () => true, t: at(1, 8, 5), from: 'League president', av: '#1F5FA8', ini: 'LP', subj: 'Want just the sick ones?',
@@ -135,7 +135,7 @@ function traps() {
       body: [isU() ? 'Parents are telling me the caterer poisoned the kids. Can you confirm it was the caterer? We go live at 5.' : 'We’re running a story on the banquet illnesses tomorrow at 5. Can you confirm the caterer is responsible?'],
       opts: [['confirm', 'Yes, the caterer is the focus of our investigation', 0, 0, 'Some of the food was potluck. Naming a source before the analysis holds up costs trust, and you may have to take it back on air.'],
         ['nocomment', 'We can’t comment on an open investigation, and we’d ask you not to name any business until we’re done', 1, 0, 'Safe for you, but parents get their information from rumors instead. Silence costs trust too.'],
-        ['holding', 'We’re looking into illness after Saturday’s banquet. Sick? Stay home and don’t handle food. Update Tuesday.', 2, 0, 'A holding statement keeps trust without getting ahead of the evidence.']] },
+        ['holding', 'We’re looking into illness after Saturday’s banquet. Sick? Stay home and don’t handle food. Update Tuesday.', 2, 0, 'A short holding statement (what you know, what people should do, when you’ll say more) keeps trust without saying more than the evidence shows.']] },
     { id: 'dup', lv: ['mph', 'epi'], when: () => S.call.step >= 3, t: at(1, 19, 40), from: 'County clinic', av: '#3F7A6E', ini: 'CN', subj: 'One more case',
       body: [`New patient this afternoon: a 9-year-old, Eli ${D.bro.last}, with diarrhea and cramps since about 2 PM today. He wasn’t at the banquet. His older brother, #${D.bro.id}, was one of the sick kids, and Eli helped clean up after him.`],
       opts: [['add', 'Add him to the line list. He’s sick and tied to the banquet', 0, 0, 'Eli wasn’t at the banquet, so he isn’t part of the cohort. He’s a secondary case. Counting him put a sick person with no banquet food in your “didn’t eat” rows and pulled the risk ratios toward 1.'],
@@ -206,14 +206,15 @@ function viewStart() {
   return win('Case assignments · Epidemiology Program', '', `<div class="wbody">
     <div class="folder" style="max-width:760px"><span class="eyebrow">Case 01 · BNQ-01</span><h1 style="font-size:30px;margin:8px 0 6px">The Banquet</h1><p style="margin:0;max-width:60ch">A county clinic has nine calls about diarrhea and fever, all from people at Saturday’s youth league banquet. Your supervisor is assigning it to you.</p></div>
     ${IC.Link.startNoteHTML(IC.Link.level ? runsAt(IC.Link.level) : 0)}
+    ${IC.Who.fieldHTML()}
     <h2 style="font-size:18px">${IC.Link.level ? 'Your level' : 'Pick your level'}</h2>
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px">${shown.map(([k, n, d]) => `<button class="opt" data-act="level" data-v="${k}"${IC.Link.triesLeft(runsAt(k)) <= 0 ? ' disabled aria-disabled="true"' : ''} style="flex-direction:column;align-items:flex-start;text-align:left;background:var(--win);color:var(--fg)"><b style="font-size:17px">${n}</b><span class="small muted">${d}</span>${tries[k] && tries[k].length ? `<span class="small muted">First score: ${scoreOf(tries[k][0])} · ${tries[k].length} ${tries[k].length === 1 ? 'attempt' : 'attempts'}</span>` : ''}</button>`).join('')}</div>
-    <p class="small muted" style="margin:0">Your level stays fixed for this run. Your first score at each level is kept, even if you replay.</p>
+    <p class="small muted" style="margin:0">Your level stays fixed for this run. Your first score at each level is kept, even if you replay. ${IC.Link.CLOCK_NOTE}</p>
     ${IC.Link.rubricHTML(rubricGroups(IC.Link.level || 'mph'), RUBRIC_BREACH, WRITTEN_NOTE)}
     ${IC.Export.panelHTML({ compact: true })}</div>`);
 }
-function attempts() { try { return JSON.parse(localStorage.getItem(KEY + '-attempts') || '{}'); } catch (e) { return {}; } }
-function recordAttempt(rec) { if (S.scored) return; const a = attempts(); (a[S.level] = a[S.level] || []).push(rec); try { localStorage.setItem(KEY + '-attempts', JSON.stringify(a)); } catch (e) {} S.scored = true; S.result = rec; }
+function attempts() { try { return JSON.parse(localStorage.getItem(IC.Who.attemptsKey(KEY, S && S.student)) || '{}'); } catch (e) { return {}; } }
+function recordAttempt(rec) { if (S.scored) return; const a = attempts(); (a[S.level] = a[S.level] || []).push(rec); try { localStorage.setItem(IC.Who.attemptsKey(KEY, S && S.student), JSON.stringify(a)); } catch (e) {} S.scored = true; S.result = rec; }
 const scoreOf = r => (r && typeof r === 'object') ? r.score : r;
 
 /* ---------- mail ---------- */
@@ -221,8 +222,8 @@ function mails() {
   const list = [
     { id: 'm1', from: 'County clinic', av: '#3F7A6E', ini: 'CN', t: at(0, 15, 58), subj: 'Voicemail transcript: GI calls, all from one banquet',
       body: ['Transcribed voicemail from the clinic charge nurse:', '“We’ve had nine people in or on the phone since noon with diarrhea, cramps, a couple with fevers. Every one of them says they were at the youth league banquet last night at the rec center. Dinner was around six. I sent stool samples on the ones who came in. The league says about 120 people were there. Can someone call me back?”'] },
-    { id: 'm2', from: 'Supervisor', av: '#6B5BA8', ini: 'SV', t: at(1, 7, 31), subj: 'Banquet GI cluster: you have point',
-      body: ['Morning. The banquet cluster is yours. The health officer wants a briefing by Tuesday at noon: what made people sick, how sure we are, and what the league should do.', 'Standard order: write your case definition before you start calling people, so every interview gets judged the same way. The league is sending the RSVP list.'] },
+    { id: 'm2', from: 'Supervisor', av: '#6B5BA8', ini: 'SV', t: at(1, 7, 31), subj: 'Banquet GI cluster: this one is yours',
+      body: ['Morning. The banquet cluster is yours. The health officer wants a briefing by Tuesday at noon: what made people sick, how sure we are, and what the league should do.', 'As always: write your case definition before you start calling people, so every interview gets judged the same way. The league is sending the RSVP list.'] },
     { id: 'm3', from: 'League president', av: '#1F5FA8', ini: 'LP', t: at(1, 7, 46), subj: 'RE: Banquet: attendee list', attach: 'banquet_rsvps.xlsx',
       body: ['Hi, attached is everyone who RSVP’d for Saturday, with the food survey our volunteers ran Sunday night. A few people came without signing up, so it may not be complete.', 'Let me know what else you need.'], act: ['ll', 'Open it as a line list'] },
     { id: 'm4', from: 'State lab', av: '#7A2E22', ini: 'SL', t: at(0, 18, 2), subj: 'Specimens received: ref BNQ-01',
@@ -265,7 +266,7 @@ function renderBar() {
   const u = unread();
   $('bar').innerHTML = APPS.map(([id, label, glyph, col]) =>
     `<button class="app" data-act="open" data-id="${id}" ${S.app === id ? 'aria-current="page"' : ''}><span class="ic" style="background:${col}" aria-hidden="true">${glyph}</span>${label}${id === 'mail' && u ? `<span class="badge">${u}</span>` : ''}</button>`).join('') +
-    `<div class="tray"><button class="trayb" data-act="calc">Calculator</button><button class="trayb" data-act="theme" aria-label="Switch light or dark">◐</button><span class="clk mono">${fmtClock(now())}</span></div>`;
+    `<div class="tray"><button class="trayb" data-act="calc">Calculator</button><button class="trayb" data-act="theme" aria-label="Switch light or dark">Light/dark</button><span class="clk mono">${fmtClock(now())}</span></div>`;
 }
 function notepadHTML() {
   const ts = tasks(); const firstOpen = ts.findIndex(t => !t[1]);
@@ -273,7 +274,8 @@ function notepadHTML() {
 }
 function renderSide() {
   $('side').innerHTML = `<div class="clockcard"><span class="eyebrow">Case clock</span><span class="eyebrow">Day ${caseDay(S.clock)}</span><span class="big">${fmtClock(now())}</span><span class="muted small" style="grid-column:1 / -1">Briefing due Tue 12:00 PM</span>${!S.brief.sent && now() > DUE ? '<span class="late small">Your briefing is late</span>' : ''}</div>` + notepadHTML() +
-    `<button class="btn sm" data-act="restart" style="align-self:flex-start;background:transparent;color:var(--bar-fg);border-color:rgba(255,255,255,.25)">Start the case over</button>`;
+    `${IC.Who.lineHTML(S.student)}<button class="btn sm" data-act="restart" style="align-self:flex-start;background:transparent;color:var(--bar-fg);border-color:rgba(255,255,255,.25)">Start the case over</button>`;
+  IC.Who.mobile($('side'));
 }
 function win(title, right, body) { return `<div class="titlebar"><span class="dots" aria-hidden="true"><span></span><span></span><span></span></span><span class="wtitle" tabindex="-1">${title}</span>${right ? `<span class="right">${right}</span>` : ''}</div>${body}`; }
 
@@ -308,26 +310,26 @@ function pushbackHTML() {
 function viewForms() {
   const d = S.def;
   const lbl = { diarrhea: 'Diarrhea', cramps: 'Abdominal cramps', fever: 'Fever', nausea: 'Nausea', vomiting: 'Vomiting', headache: 'Headache', bloody: 'Bloody stool' };
-  const chk = (group, s) => `<label><input type="checkbox" data-def="${group}" value="${s}" ${d[group].includes(s) ? 'checked' : ''} ${S.defApplied ? 'disabled' : ''}>${lbl[s]}</label>`;
-  const res = S.defApplied ? `<div class="note good">Locked ${fmtClock(S.defLockedAt)}. <b class="mono">${pop().filter(p => p.isCase).length}</b> of the ${pop().length} people in your line list meet it right now. Every later count uses this definition.</div>` : (S.defRevised ? '<div class="note warn">You reopened your definition after the lab results. Lock it again, then redo the curve and the tables.</div>' : '');
+  const chk = (group, s) => `<label><input type="checkbox" data-def="${group}" value="${s}" ${d[group].includes(s) ? 'checked' : ''} ${group === 'anyOf' && d.required.includes(s) ? 'disabled title="Already required above"' : ''} ${S.defApplied ? 'disabled' : ''}>${lbl[s]}</label>`;
+  const res = S.defApplied ? `<div class="note good">Locked ${fmtClock(S.defLockedAt)}, after checking it with your supervisor and the clinic. <b class="mono">${pop().filter(p => p.isCase).length}</b> of the ${pop().length} people in your line list meet it right now. Every later count uses this definition.</div>` : (S.defRevised ? '<div class="note warn">You reopened your definition after the lab results. Lock it again, then redo the curve and the tables.</div>' : '');
   return win('Forms · Case definition', S.defApplied ? 'locked' : 'draft', `<div class="wbody">
     <div><span class="eyebrow">Banquet cluster · case definition</span><h1 style="font-size:24px;margin-top:4px">Who counts as a case?</h1><p class="muted" style="margin:6px 0 0;max-width:64ch">Person: attended the banquet on Saturday. Place: the rec center. Time and clinical picture are yours to set. Once you lock it, you judge every person the same way.</p></div>
     <fieldset><legend>Must have all of these</legend><div class="checks">${SYMS.map(s => chk('required', s)).join('')}</div></fieldset>
-    <fieldset><legend>Plus at least <select id="minAny" data-defnum="minAnyOf" aria-label="How many of these symptoms a case needs, at least" ${S.defApplied ? 'disabled' : ''}>${[0, 1, 2, 3].map(n => `<option value="${n}" ${d.minAnyOf === n ? 'selected' : ''}>${n}</option>`).join('')}</select> of these</legend><div class="checks">${SYMS.map(s => chk('anyOf', s)).join('')}</div></fieldset>
+    <fieldset><legend>Plus at least <select id="minAny" data-defnum="minAnyOf" aria-label="How many of these symptoms a case needs, at least" ${S.defApplied ? 'disabled' : ''}>${[0, 1, 2, 3].map(n => `<option value="${n}" ${d.minAnyOf === n ? 'selected' : ''}>${n}</option>`).join('')}</select> of these <span class="muted small" style="font-weight:400">(0 means no extra symptoms needed)</span></legend><div class="checks">${SYMS.map(s => chk('anyOf', s)).join('')}</div></fieldset>
     <fieldset><legend id="onsetLbl">Onset within</legend><div class="row"><select id="onsetWin" data-defnum="windowHours" aria-labelledby="onsetLbl onsetAfter" ${S.defApplied ? 'disabled' : ''}><option value="0" ${!d.windowHours ? 'selected' : ''}>Choose…</option>${[24, 48, 72, 96, 120, 168].map(n => `<option value="${n}" ${d.windowHours === n ? 'selected' : ''}>${n} hours</option>`).join('')}</select><span class="muted small" id="onsetAfter">after the meal, Saturday 6:00 PM</span></div></fieldset>
     ${res}<div class="row">${S.defApplied ? `<button class="btn primary" data-act="open" data-id="phone">Start calling people</button>` : `<button class="btn primary" data-act="lockdef">Lock the case definition</button>`}</div></div>`);
 }
 
 function viewPhone() {
   if (!S.defApplied) return win('Phone', '', `<div class="wbody"><div class="locked">Your supervisor wants the case definition locked before any calls. Open <button class="btn sm" data-act="open" data-id="forms">Case definition</button></div></div>`);
-  const p = D.callee; const ate = FOODS.filter(([k]) => p[k]).map(f => f[1].toLowerCase());
+  const p = D.callee; const kid = p.age < 14; const ate = FOODS.filter(([k]) => p[k]).map(f => f[1].toLowerCase());
   const syms = SYMS.filter(s => p.sym[s]).map(s => ({ diarrhea: 'diarrhea', cramps: 'cramps', fever: 'a fever', nausea: 'nausea', vomiting: 'vomiting', headache: 'a headache', bloody: 'some blood' }[s]));
   const b = [['me', 'Hi, this is the county health department returning your call about the banquet. Is now an okay time?'],
-    ['them', `Yes. I got sick ${onsetClock(p.onset)}. ${syms.length ? 'I had ' + syms.join(', ') + '.' : ''} I’m a little better today.`]];
+    kid ? ['them', `Yes, I’m ${p.first}’s parent. ${p.first} got sick ${onsetClock(p.onset)}. ${syms.length ? 'Mostly ' + syms.join(', ') + '.' : ''} A little better today.`] : ['them', `Yes. I got sick ${onsetClock(p.onset)}. ${syms.length ? 'I had ' + syms.join(', ') + '.' : ''} I’m a little better today.`]];
   let asks = '';
   if (S.call.step >= 2) {
-    if (S.call.open) { b.push(['me', 'I’d like to go through the whole food table. Walk me through what you ate and drank.']); b.push(['them', `Let me think. ${ate.length ? cap(ate.slice(0, -1).join(', ') + (ate.length > 1 ? ' and ' : '') + ate[ate.length - 1]) + '.' : 'Not much, honestly.'} I skipped the rest.`]); }
-    else { b.push(['me', 'Did you eat the potato salad? A lot of the people who got sick did.']); b.push(['them', 'Oh. I... I think so? Probably, yes.']); }
+    if (S.call.open) { b.push(['me', 'I’d like to go through the whole food table. Walk me through what you ate and drank.']); b.push(['them', `${kid ? `I asked ${p.first}. ` : 'Let me think. '}${ate.length ? cap(ate.slice(0, -1).join(', ') + (ate.length > 1 ? ' and ' : '') + ate[ate.length - 1]) + '.' : 'Not much, honestly.'} I skipped the rest.`]); }
+    else { b.push(['me', 'Did you eat the potato salad? A lot of the people who got sick did.']); b.push(['them', kid ? `Oh. I... think so? ${p.first} says probably, yes.` : 'Oh. I... I think so? Probably, yes.']); }
   }
   if (S.call.step >= 3) {
     if (S.call.garcia) { b.push(['me', 'Was anyone there who might not be on the RSVP list?']); b.push(['them', 'The Garcias came at the last minute, all four of them. I heard a couple of them are sick too.']); }
@@ -336,8 +338,8 @@ function viewPhone() {
   if (S.call.step === 0) asks = `<button class="ask" data-act="callstart">Call back attendee #${p.id}, ${esc(p.first)} ${esc(p.last)}</button>`;
   else if (S.call.step === 1) asks = `<span class="eyebrow">Ask next</span><button class="ask" data-act="callq" data-v="open">“Walk me through everything you ate and drank.”</button><button class="ask" data-act="callq" data-v="lead">“Did you eat the potato salad? A lot of sick people did.”</button>`;
   else if (S.call.step === 2) asks = `<span class="eyebrow">Ask next</span><button class="ask" data-act="callg" data-v="yes">“Was anyone there who might not be on the RSVP list?”</button><button class="ask" data-act="callg" data-v="no">“Thank you, that’s everything I need.”</button>`;
-  else asks = `<div class="note ${S.call.open ? 'good' : 'warn'}">${S.call.open ? 'Open questions let people remember on their own.' : 'A leading question tells people what answer you want. Recall two days later is shaky, and the volunteers copied your wording for their follow-up calls.'}</div><div class="note ${S.call.garcia ? 'good' : 'warn'}">${S.call.garcia ? 'The Garcia family, four people, is on your line list now.' : 'You didn’t ask who else came.'}</div><button class="btn primary" data-act="open" data-id="ll">Open the line list</button>`;
-  return win('Phone', S.call.step >= 1 && S.call.step < 3 ? 'On call' : '', `<div class="callhead"><span class="av" style="background:rgba(0,0,0,.28)">#${p.id}</span><div><div style="font-weight:700">${esc(p.first)} ${esc(p.last)} · ${p.role}, ${p.age}</div><div class="small">Clinic patient · called Sunday</div></div></div><div class="call"><div class="bubbles">${S.call.step ? b.map(([w, t]) => `<div class="b ${w}">${esc(t)}</div>`).join('') : '<p class="muted">Not connected.</p>'}</div><div class="asks">${asks}</div></div>`);
+  else asks = `<p class="small muted" style="margin:0">These calls and the team’s follow-up calls took until ${fmtClock(now())}.</p><div class="note ${S.call.open ? 'good' : 'warn'}">${S.call.open ? 'Open questions let people remember on their own.' : 'A leading question tells people what answer you want. Recall two days later is shaky, and the volunteers copied your wording for their follow-up calls.'}</div><div class="note ${S.call.garcia ? 'good' : 'warn'}">${S.call.garcia ? 'The Garcia family, four people, is on your line list now.' : 'You didn’t ask who else came.'}</div><button class="btn primary" data-act="open" data-id="ll">Open the line list</button>`;
+  return win('Phone', S.call.step >= 1 && S.call.step < 3 ? 'On call' : '', `<div class="callhead"><span class="av" style="background:rgba(0,0,0,.28)">#${p.id}</span><div><div style="font-weight:700">${esc(p.first)} ${esc(p.last)} · ${p.role}, ${p.age}</div><div class="small">Clinic patient · called Sunday${kid ? ' · a parent answers' : ''}</div></div></div><div class="call"><div class="bubbles">${S.call.step ? b.map(([w, t]) => `<div class="b ${w}">${esc(t)}</div>`).join('') : '<p class="muted">Not connected.</p>'}</div><div class="asks">${asks}</div></div>`);
 }
 function cap(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
 
@@ -404,7 +406,7 @@ function viewLab() {
     ${posted ? (S.labSeen ? '<div class="note good">Added to your case file: every specimen grew Salmonella, presumptive serotype Enteritidis.</div>' : '<div class="row"><button class="btn primary" data-act="labseen">Add results to the case file</button></div>') : '<div class="note">Culture results usually post in 1 to 2 days. Keep working the case; results post to this portal.</div>'}</div>`);
 }
 const HAND = 'slaw';
-const f2 = x => isFinite(x) ? x.toFixed(2) : x === Infinity ? '∞' : 'not defined';
+const f2 = x => x == null ? 'not defined' : isFinite(x) ? x.toFixed(2) : x === Infinity ? '∞' : 'not defined';
 const fnum = x => isFinite(x) ? +x.toFixed(2) : null;
 const ci2 = (lo, hi) => isFinite(lo) && isFinite(hi) ? `${f2(lo)} to ${f2(hi)}` : 'not defined';
 function viewTables() {
@@ -460,14 +462,14 @@ function viewStrat() {
     ${s.done ? '' : `<div class="row"><button class="btn primary" data-act="${s.tablesOk ? 'interp' : 'checkstrat'}">${s.tablesOk ? 'Save my conclusion' : 'Check my ratios'}</button></div>`}</section>`;
 }
 
-const BUDGET_CAP = 6000;
+const BUDGET_CAP = 5000;
 const BUDGET = [
   ['inspect', 'Environmental health inspection of the caterer and the rec center kitchen (2 inspectors, 1 day)', 1200, 'need'],
   ['lab', 'State lab confirmation and sequencing of 8 isolates, uploaded to PulseNet', 1600, 'need'],
   ['handlers', 'Interviews and stool tests for the 5 people who made or served the potato salad', 900, 'need'],
   ['notice', 'Follow-up letter and calls to all 120 attendees, in English and Spanish', 600, 'good'],
   ['overtime', 'Weekend overtime for 2 epidemiologists to track secondary cases', 1400, 'ok'],
-  ['abx', 'Antibiotics for every attendee', 3600, 'bad'],
+  ['abx', 'Stool cultures for all 120 attendees, sick or well', 3000, 'bad'],
   ['closure', 'Pay the rec center for a two-week kitchen closure', 4000, 'bad'],
   ['ads', 'Countywide radio and social media food safety campaign', 2500, 'bad']
 ];
@@ -475,7 +477,7 @@ const money = n => '$' + n.toLocaleString('en-US');
 function budgetTotal() { return BUDGET.reduce((a, [k, , c]) => a + (S.brief.budget[k] ? c : 0), 0); }
 function budgetScore() {
   const b = S.brief.budget; let p = 0;
-  BUDGET.forEach(([k, , , kind]) => { if (!b[k]) return; p += kind === 'need' ? 4 : kind === 'good' ? 3 : kind === 'ok' ? 1 : -5; });
+  BUDGET.forEach(([k, , , kind]) => { if (!b[k]) return; p += kind === 'need' ? 4 : kind === 'good' ? 4 : kind === 'ok' ? 1 : -5; });
   if (budgetTotal() <= BUDGET_CAP) p += 4; else p -= 4;
   return Math.max(0, Math.min(20, p));
 }
@@ -551,7 +553,7 @@ function viewDebrief() {
     const bad = BUDGET.filter(x => x[3] === 'bad' && bb[x[0]]).map(x => x[0]);
     const missed = BUDGET.filter(x => x[3] === 'need' && !bb[x[0]]).map(x => x[1].split(' (')[0].toLowerCase());
     if (tot > BUDGET_CAP) notes.push(`Your budget request came to ${money(tot)} against a ${money(BUDGET_CAP)} line. The health officer had to cut it for you, and you lost the say over what got cut.`);
-    if (bad.includes('abx')) notes.push('Antibiotics for everyone don’t fit here. Most Salmonella gastroenteritis clears on its own, and treating well people can lengthen carriage and add resistance pressure.');
+    if (bad.includes('abx')) notes.push('Culturing all 120 attendees spends half the line on people who stayed well. Stool from the sick and from the food handlers answers the questions that matter.');
     if (bad.includes('closure')) notes.push('Paying for a two-week kitchen closure buys little once the leftovers are gone and the food handlers are sorted out.');
     if (bad.includes('ads')) notes.push('A countywide campaign is a big spend for a single-event outbreak. A letter to the 120 attendees reaches the people at risk.');
     if (missed.length) notes.push(`The budget left out ${missed.join(' and ')}. That’s where the evidence for the source and the next case comes from.`);
@@ -563,11 +565,11 @@ function viewDebrief() {
   const f = truthFood('potato'); const sx = truthStrat();
   return win('After-action review', 'Case closed', `<div class="wbody" style="display:flex;flex-direction:row;flex-wrap:wrap;gap:24px;align-items:flex-start">
     <div class="folder" style="flex:1 1 320px;min-width:0"><span class="stamp">CLOSED</span><h1 style="font-size:28px;margin:14px 0 10px">The Banquet</h1>
-    <dl style="margin:0;display:grid;grid-template-columns:130px minmax(0,1fr);gap:8px 12px"><dt class="muted">Agent</dt><dd style="margin:0"><i>Salmonella</i> Enteritidis</dd><dt class="muted">Vehicle</dt><dd style="margin:0">Potato salad</dd><dt class="muted">Cases</dt><dd style="margin:0" class="mono">${pop().filter(q => q.isCase).length} of ${pop().length}</dd><dt class="muted">Key measure</dt><dd style="margin:0" class="mono">RR ${f2(f.rr)} (${ci2(f.lo, f.hi)})</dd><dt class="muted">Coleslaw</dt><dd style="margin:0" class="mono">crude ${f2(sx.crude)}, adjusted ${f2(sx.mh)}</dd></dl></div>
+    <dl style="margin:0;display:grid;grid-template-columns:130px minmax(0,1fr);gap:8px 12px"><dt class="muted">Agent</dt><dd style="margin:0"><i>Salmonella</i> Enteritidis</dd><dt class="muted">Vehicle</dt><dd style="margin:0">Potato salad</dd><dt class="muted">Cases</dt><dd style="margin:0" class="mono">${pop().filter(q => q.isCase).length} of ${pop().length}</dd><dt class="muted">Key measure</dt><dd style="margin:0" class="mono">RR ${f2(f.rr)}${isU() ? '' : ` (${ci2(f.lo, f.hi)})`}</dd><dt class="muted">Coleslaw</dt><dd style="margin:0" class="mono">crude ${f2(sx.crude)}, adjusted ${f2(sx.mh)}</dd></dl></div>
     <div style="flex:2 1 420px;min-width:0;display:flex;flex-direction:column;gap:14px">
     <div class="row" style="justify-content:space-between"><div class="who"><span class="av" style="background:#6B5BA8">SV</span><div><b>Supervisor</b><div class="small muted">Wed 4:30 PM · ${LEVEL_NAMES[S.level] || ''} · attempt ${tries.length}${tries.length > 1 ? `, first score ${scoreOf(tries[0])}` : ''}</div></div></div><div style="text-align:right"><div class="mono" style="font-size:36px;font-weight:600;line-height:1">${total}</div><div class="small muted">of 100</div></div></div>
     <div>${groups.map(([n, w, v]) => `<div class="skill"><span>${n} <span class="muted small">· ${w}</span></span><span class="bar" aria-hidden="true"><i style="width:${v * 5}%"></i></span><span class="mono" style="text-align:right">${v}/20</span></div>`).join('')}</div>
-    <ul style="margin:0;padding-left:20px;display:grid;gap:6px;max-width:66ch">${notes.map(n => `<li>${esc(n)}</li>`).join('')}</ul>
+    <ul style="margin:0;padding-left:20px;display:grid;gap:6px;max-width:66ch">${notes.slice(0, 3).map(n => `<li>${esc(n)}</li>`).join('')}</ul>${notes.length > 3 ? `<details class="rubric" style="max-width:66ch;border:1px solid var(--line);border-radius:8px"><summary>${notes.length - 3} more ${notes.length - 3 === 1 ? 'note' : 'notes'} on this run</summary><ul style="margin:0;padding:10px 14px 12px 34px;display:grid;gap:6px">${notes.slice(3).map(n => `<li>${esc(n)}</li>`).join('')}</ul></details>` : ''}
     <h2 style="font-size:17px;margin-top:6px">Your calls and emails</h2><ul style="margin:0;padding-left:20px;display:grid;gap:6px;max-width:66ch">${trapRows}</ul>
     ${isE() && S.brief.limits ? `<div class="note"><span class="eyebrow">Your limitations section</span><br>${esc(S.brief.limits)}<br><span class="small muted">${limNote()}</span></div>` : ''}
     ${IC.Link.triesLeft(tries.length) > 0 ? `<div class="row"><button class="btn primary" data-act="replay">${IC.Link.data ? 'Replay this case' : 'Replay with a new dataset'}</button><button class="btn" data-act="restart">Start this case over</button></div>` : `<p class="small muted" style="margin:0">You’ve used the ${IC.Link.tries === 1 ? 'one run' : IC.Link.tries + ' runs'} your instructor allowed at this level.</p>`}
@@ -632,7 +634,7 @@ window.ICExport = {
     const put = r => { if (!r) return; if (r.row) Object.assign(r.row, extra); else r.pilot = Object.assign(r.pilot || {}, extra); };
     const a = attempts(); const list = a[S.level] || []; const fin = S.result && S.result.finishedAt;
     put(list.find(r => r && r.finishedAt === fin) || list[list.length - 1]); put(S.result);
-    try { localStorage.setItem(KEY + '-attempts', JSON.stringify(a)); } catch (e) {}
+    try { localStorage.setItem(IC.Who.attemptsKey(KEY, S && S.student), JSON.stringify(a)); } catch (e) {}
     render(); const h = $('pilot-h'); if (h) { h.tabIndex = -1; h.focus({ preventScroll: true }); }
   },
   rows: () => {
@@ -825,7 +827,7 @@ document.addEventListener('click', e => {
   if (a === 'calc') { S.calcOpen = !S.calcOpen; render(); if (S.calcOpen) { const i = $('calcin'); if (i) i.focus(); } return; }
   if (a === 'theme') { const r = document.documentElement; const dark = r.dataset.theme ? r.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches; r.dataset.theme = dark ? 'light' : 'dark'; return; }
   if (a === 'lockdef') return lockDef();
-  if (a === 'level') { if (el.disabled || (IC.Link.level && el.dataset.v !== IC.Link.level) || IC.Link.triesLeft((attempts()[el.dataset.v] || []).length) <= 0) return; S.level = el.dataset.v; S.mha = S.level === 'mha'; S.startedAt = new Date().toISOString(); S.app = 'mail'; render(); return; }
+  if (a === 'level') { const who = IC.Who.take(); if (!who) { toast('Type your name or student ID first.'); const i = $('ic-who'); if (i) i.focus(); return; } { const prev = IC.Who.saved(KEY, who); if (prev && prev.v === S.v && prev.level === el.dataset.v && !prev.scored && prev.seed) { S = prev; build(); render(); toast('Welcome back. Picking up your saved run.'); return; } } S.student = who; if (el.disabled || (IC.Link.level && el.dataset.v !== IC.Link.level) || IC.Link.triesLeft((attempts()[el.dataset.v] || []).length) <= 0) return; S.level = el.dataset.v; S.mha = S.level === 'mha'; S.startedAt = new Date().toISOString(); S.app = 'mail'; render(); return; }
   if (a === 'trap') return sendTrap(id);
   if (a === 'callstart') { S.call.step = 1; render(); return; }
   if (a === 'callq') { S.call.open = el.dataset.v === 'open'; S.pts.open = S.call.open ? 3 : 0; S.call.step = 2; syncData(); render(); return; }
@@ -842,6 +844,7 @@ document.addEventListener('click', e => {
   if (a === 'sendbrief') return sendBrief();
   if (a === 'push') return sendPush();
   if (a === 'replay') { if (IC.Link.triesLeft((attempts()[S.level] || []).length) <= 0) return; S = fresh(IC.Link.data ? IC.Link.seed('banquet', 'banquet-2026') : 'banquet-' + Math.random().toString(36).slice(2, 8)); build(); render(); toast(IC.Link.data ? 'Same dataset as everyone on your link. Fresh start.' : 'New dataset. Same banquet, different people.'); return; }
+  if (a === 'notme') { save(); IC.Who.clear(); S = fresh(); build(); render(); toast('Saved. The next person can start their own run.'); return; }
   if (a === 'restart') { if (S.scored && IC.Link.triesLeft((attempts()[S.level] || []).length) <= 0) return; if (el.dataset.confirm !== '1') { el.dataset.confirm = '1'; el.textContent = 'Tap again to erase your progress'; return; } S = fresh(S.seed); build(); render(); toast('Case restarted'); return; }
 });
 document.addEventListener('input', e => {
@@ -851,7 +854,7 @@ document.addEventListener('input', e => {
 });
 document.addEventListener('change', e => {
   const t = e.target;
-  if (t.dataset.def) { const arr = S.def[t.dataset.def]; const i = arr.indexOf(t.value); if (t.checked && i < 0) arr.push(t.value); if (!t.checked && i >= 0) arr.splice(i, 1); save(); return; }
+  if (t.dataset.def) { const arr = S.def[t.dataset.def]; const i = arr.indexOf(t.value); if (t.checked && i < 0) arr.push(t.value); if (!t.checked && i >= 0) arr.splice(i, 1); if (t.dataset.def === 'required') { const j = S.def.anyOf.indexOf(t.value); if (t.checked && j >= 0) S.def.anyOf.splice(j, 1); render(); } save(); return; }
   if (t.dataset.defnum) { S.def[t.dataset.defnum] = Number(t.value); save(); return; }
   if (t.dataset.filter) { S.ll.filters[t.dataset.filter] = t.value; render(); return; }
   if (t.dataset.sort) { S.ll.sort = t.value; render(); return; }

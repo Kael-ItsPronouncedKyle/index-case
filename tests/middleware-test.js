@@ -31,6 +31,12 @@ const fs = require('fs'); const path = require('path'); const os = require('os')
   if (!passes(mw(req('/', basic('jenn', 'pä55 word:x'))))) fail('username set: right pair should open');
 
   delete process.env.SITE_PASSWORD; delete process.env.SITE_USERNAME;
+  process.env.INSTRUCTOR_PASSWORD = 'teach-only';
+  if (mw(req('/instructor/')).status !== 401) fail('instructor lock: no password should get 401');
+  if (mw(req('/instructor/', basic('x', 'pä55 word:x'))).status !== 401) fail('instructor lock: the student password should not open it');
+  if (!passes(mw(req('/instructor/', basic('x', 'teach-only'))))) fail('instructor lock: right password should open');
+  if (!passes(mw(req('/banquet/')))) fail('instructor lock alone: cases stay open');
+  delete process.env.INSTRUCTOR_PASSWORD;
   console.log(problems.length ? `${problems.length} lock problem(s)` : 'password lock: all checks passed');
   process.exit(problems.length ? 1 : 0);
 })();

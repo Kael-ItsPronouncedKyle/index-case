@@ -66,7 +66,7 @@ function parseCSV(t) {
     const r = PLAY[kase]('epi', { query: '?level=epi&tries=1' });
     if (r.g.has('replay')) fail(`${kase}: replay offered after the one allowed run`);
     const att = r.g.w.localStorage;
-    const kept = Object.fromEntries(Object.keys(att).filter(k => /-attempts$|student/.test(k)).map(k => [k, att.getItem(k)]));
+    const kept = Object.fromEntries(Object.keys(att).filter(k => /-attempts$|^ic-student-name$/.test(k)).map(k => [k, att.getItem(k)]));
     const g2 = open(kase, '?level=epi&tries=1', { storage: kept });
     const card = g2.q('[data-act="level"][data-v="epi"]');
     if (!card || !card.disabled) fail(`${kase}: start card still open after the allowed run`);
@@ -80,10 +80,35 @@ function parseCSV(t) {
     const bad = open(kase, '?level=phd&tries=abc&data=<script>');
     if (bad.qa('[data-act="level"]').length !== 4 || bad.errors.length) fail(`${kase}: a malformed link broke the start screen`);
     // a saved run at another level gives way to the link's level
-    const saved = open(kase, ''); saved.act('level', { v: 'ug' }); const st = saved.w.localStorage;
+    const saved = open(kase, ''); saved.type('#ic-who', 'Test Student'); saved.act('level', { v: 'ug' }); const st = saved.w.localStorage;
     const moved = open(kase, '?level=mph', { storage: Object.fromEntries(Object.keys(st).map(k => [k, st.getItem(k)])) });
     if (moved.S().level !== null || moved.qa('[data-act="level"]').map(b => b.dataset.v).join() !== 'mph') fail(`${kase}: an in-progress Undergraduate run kept going under a level=mph link`);
     [c1, c2, w1, w2, o1, o2, bad, saved, moved].forEach(x => x.close());
+    // shared computer: a name is needed, each name keeps its own run, "Not you?" hands over the computer
+    const sh = open(kase, '?level=mph');
+    sh.act('level', { v: 'mph' }); if (sh.S().level) fail(`${kase}: started without a name`);
+    sh.type('#ic-who', 'Ana Ruiz'); sh.act('level', { v: 'mph' });
+    const anaSeed = sh.S().seed; if (sh.S().student !== 'Ana Ruiz') fail(`${kase}: run not tied to the name typed`);
+    if (!/Check for confounding/.test(sh.q('#side').textContent)) fail(`${kase}: MPH to-do list still names the confounder`);
+    const mn = sh.q('#mnotes'); if (!mn || !/Case clock/.test(mn.textContent) || !/Next:/.test(mn.textContent) || !/due/.test(mn.textContent)) fail(`${kase}: no clock and to-do list for narrow screens`);
+    if (!/Playing as Ana Ruiz/.test(sh.q('#side').textContent)) fail(`${kase}: notepad doesn't say who is playing`);
+    sh.act('notme'); if (sh.S().level !== null || sh.q('#ic-who').value !== '') fail(`${kase}: "Not you?" didn't hand over the computer`);
+    sh.type('#ic-who', 'Ben Cole'); sh.act('level', { v: 'mph' });
+    if (sh.S().student !== 'Ben Cole' || sh.S().seed === anaSeed) fail(`${kase}: second student got the first one's run`);
+    sh.act('notme'); sh.type('#ic-who', 'Ana Ruiz'); sh.act('level', { v: 'mph' });
+    if (sh.S().student !== 'Ana Ruiz' || sh.S().seed !== anaSeed) fail(`${kase}: first student's saved run didn't come back`);
+    const st2 = sh.w.localStorage; const again = open(kase, '?level=mph', { storage: Object.fromEntries(Object.keys(st2).map(k => [k, st2.getItem(k)])) });
+    if (again.S().student !== 'Ana Ruiz' || again.S().level !== 'mph') fail(`${kase}: reopening the page lost the run`);
+    sh.close(); again.close();
+    const ug = open(kase, '?level=ug'); ug.type('#ic-who', 'Ana Ruiz'); ug.act('level', { v: 'ug' });
+    if (/Check for confounding/.test(ug.q('#side').textContent)) fail(`${kase}: Undergraduate to-do list lost its named confounding step`);
+    ug.close();
+    // a run saved before names existed (no name in the key) still opens for whoever used that browser
+    const legacy = {}; Object.keys(st2).forEach(k => { const m = k.match(/^(.*)-who-ana-ruiz(-attempts)?$/); if (m) legacy[m[1] + (m[2] || '')] = st2.getItem(k); });
+    legacy['ic-student-name'] = 'Ana Ruiz';
+    const lg = open(kase, '?level=mph', { storage: legacy });
+    if (lg.S().level !== 'mph' || lg.S().seed !== anaSeed) fail(`${kase}: a run saved before names existed was lost`);
+    lg.close();
   }
   // picker passes the settings on
   const pk = open('picker', '?level=mha&data=class&tries=2');

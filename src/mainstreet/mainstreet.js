@@ -41,7 +41,7 @@ function fresh(seed) {
   };
 }
 let S;
-try { S = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { S = null; }
+try { S = JSON.parse(localStorage.getItem(IC.Who.runKey(KEY)) || 'null'); } catch (e) { S = null; }
 if (window.claude && window.claude.hot && window.claude.hot.data && window.claude.hot.data.S) S = window.claude.hot.data.S;
 if (!S || S.v !== 1 || S.case !== 'mainstreet') S = fresh();
 // A link that sets the level starts a new run if the saved one is at another level (finished runs stay in the record).
@@ -85,13 +85,13 @@ function controls() { return D.controls; }
 function pop() { return reportsVisible().filter(p => p.isCase).concat(controlsReady() ? controls() : []); }
 function cases() { return reportsVisible().filter(p => p.isCase); }
 build();
-function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
+function save() { try { localStorage.setItem(IC.Who.runKey(KEY, S.student), JSON.stringify(S)); } catch (e) {} }
 function toast(msg) { const t = $('toast'); t.textContent = msg; t.hidden = false; clearTimeout(toast._t); toast._t = setTimeout(() => { t.hidden = true; }, 3200); }
 function fmtClock(m) { const d = Math.floor(m / 1440), h = Math.floor((m % 1440) / 60), mi = m % 60; const hh = ((h + 11) % 12) + 1; return DAYS[d % 7] + ' ' + hh + ':' + String(mi).padStart(2, '0') + ' ' + (h < 12 ? 'AM' : 'PM'); }
 function caseDay(m) { return Math.floor(m / 1440) + 1; }
 function advance(to) { if (to > S.clock) S.clock = to; }
 function shuffled(arr, salt) { const r = IC.prng(IC.hashSeed(S.seed + '-' + salt)); const a = arr.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
-const f2 = x => isFinite(x) ? x.toFixed(2) : x === Infinity ? '∞' : 'not defined';
+const f2 = x => x == null ? 'not defined' : isFinite(x) ? x.toFixed(2) : x === Infinity ? '∞' : 'not defined';
 const fnum = x => isFinite(x) ? +x.toFixed(2) : null;
 const ci2 = (lo, hi) => isFinite(lo) && isFinite(hi) ? `${f2(lo)} to ${f2(hi)}` : 'not defined';
 function num(v) { if (v === null || v === undefined) return NaN; const s = String(v).replace('%', '').trim(); return s === '' ? NaN : Number(s); }
@@ -130,7 +130,7 @@ function tasks() {
     ['Plot and read the epi curve', S.curve.readDone, 'graph'],
     ['Check the patients’ lab results', S.labSeen, 'lab'],
     ['Read the case-control table', S.tab.read, 'tables'],
-    ['Is lettuce a risk on its own?', S.strat.done, 'tables'],
+    [isU() ? 'Is lettuce a risk on its own?' : 'Check for confounding', S.strat.done, 'tables'],
     ['Brief the health officer by Thu noon', S.brief.done, 'brief']
   ];
 }
@@ -141,7 +141,7 @@ function traps() {
   return [
     { id: 'theory', lv: ['ug', 'mph', 'epi'], when: () => true, t: at(1, 8, 40), from: 'Harlow Bend resident', av: '#8A5A2B', ini: 'HR', subj: 'It’s the town water',
       body: [isU() ? 'Half my street is sick. Everybody drinks the same city water. Why hasn’t anyone tested it?' : 'Half my street is sick, and we all drink the same city water. The water tower was repainted last month. Has anyone checked the water?'],
-      opts: [['lead', 'Make the water your lead: call the water department this morning and add water questions to the interviews', 0, 120, 'You spent two hours on one caller’s theory, and your interviews leaned toward it. Water belongs on the questionnaire with everything else, but anchoring on the first story is how investigations drift.'],
+      opts: [['lead', 'Make the water your lead: call the water department this morning and add water questions to the interviews', 0, 120, 'You spent two hours on one caller’s theory, and your interviews leaned toward it. Water belongs on the questionnaire with everything else, but locking onto the first story you hear is how investigations go off track.'],
         ['log', 'Thank them and note tap water as one exposure to ask every case and control about', 2, 0, 'Right. Water has caused Salmonella outbreaks, so it’s a fair question. Asking it of everyone, the same way, lets the data answer it.'],
         ['no', 'Reassure them that Salmonella doesn’t spread through water', 0, 0, 'Waterborne Salmonella outbreaks have happened. Ruling something out by reassurance, before any data, costs trust when it turns out to be wrong.']] },
     { id: 'list', lv: ['ug', 'mph', 'epi'], when: () => true, t: at(1, 9, 5), from: 'Restaurant owners’ association', av: '#1F5FA8', ini: 'RA', subj: 'People you can compare',
@@ -153,12 +153,12 @@ function traps() {
       body: ['Isolates are arriving from the Harlow Bend clinics. Serotyping takes about a day. Do you want anything beyond that?'],
       opts: [['serotype', 'Serotype is enough. We know it’s Salmonella', 1, 0, 'Serotype tells you the kind of Salmonella, not whether ten restaurants share one strain. Sequencing results came back after your briefing.'],
         ['wgs', 'Sequence every isolate, from every restaurant and any food samples, and upload them to PulseNet', 2, 0, 'Right. Whole-genome sequencing shows whether patients at different restaurants share one strain, and PulseNet shows whether anyone else in the country has it.'],
-        ['stool', 'Culture stool from everyone who ate at the ten restaurants, sick or not', 0, 120, 'Testing thousands of well diners takes weeks and doesn’t tell you who had the outbreak strain. It cost two hours to walk the request back.']] },
+        ['stool', 'Culture stool from everyone who ate at the ten restaurants, sick or not', 0, 120, 'Testing thousands of well diners takes weeks and doesn’t tell you who had the outbreak strain. It cost two hours to take the request back.']] },
     { id: 'reporter', lv: ['ug', 'mph', 'epi'], when: () => S.defApplied, t: at(1, 14, 10), from: 'Harlow Bend Courier', av: '#4B5563', ini: 'HC', subj: 'Is someone poisoning the salad bars?', w: 2,
       body: [isU() ? 'People online are saying someone is poisoning the salad bars on purpose. Is that true? We print at 5.' : 'Social media is full of people saying someone is poisoning the salad bars on purpose. Can you confirm you’re looking at that? We print at 5.'],
       opts: [['confirm', 'Say the department is looking into whether it was deliberate', 0, 0, 'You put a guess on the front page. If it’s natural, you scared a town for nothing; if it isn’t, you told whoever did it what you know before law enforcement had a chance to look.'],
         ['nocomment', 'Tell them the department can’t comment on an open investigation', 1, 0, 'Safe for you, but people deciding where to eat tonight hear nothing useful. Silence feeds the rumors too.'],
-        ['holding', 'Offer a holding statement: we’re investigating Salmonella among people who ate at several local restaurants; salad bars are being closed as a precaution; anyone with diarrhea and fever should see a doctor; update Thursday', 2, 0, 'A holding statement keeps trust without getting ahead of the evidence, tells sick people what to do, and doesn’t speculate about causes.']] },
+        ['holding', 'Offer a holding statement: we’re investigating Salmonella among people who ate at several local restaurants; salad bars are being closed as a precaution; anyone with diarrhea and fever should see a doctor; update Thursday', 2, 0, 'A short holding statement (what you know, what people should do, when you’ll say more) keeps trust without saying more than the evidence shows, tells sick people what to do, and doesn’t speculate about causes.']] },
     { id: 'dup', lv: ['mph', 'epi'], when: () => S.call.step >= 3, t: at(1, 16, 45), from: 'Valley Clinic', av: '#3F7A6E', ini: 'VC', subj: 'Another Salmonella case',
       body: [`New case for you: ${D.dup.first} ${D.dup.last}, ${D.dup.age}, diarrhea${D.dup.sym.fever ? ' and fever' : ''}. Ate at ${restName(D.dup.rest)} on ${dl(D.dup.mealDay)}. We saw them this morning.`],
       opts: [['add', 'Add the patient to the line list as a new case', 0, 0, `${D.dup.first} ${D.dup.last} was already on your list as #${D.dupOf.id}, reported by the ER the day before. Counting the same salad bar diner twice inflated your case count and the salad bar’s odds ratio.`],
@@ -231,14 +231,15 @@ function viewStart() {
   return win('Case assignments · Epidemiology Program', '', `<div class="wbody">
     <div class="folder" style="max-width:760px"><span class="eyebrow">Case 03 · ${CASE.code}</span><h1 style="font-size:30px;margin:8px 0 6px">Main Street</h1><p style="margin:0;max-width:60ch">A clinic in a small town is seeing dozens of people with Salmonella, and nearly all of them ate out in town in the days before. Something like it happened a couple of weeks ago, and it was written off. Too many people ate at too many places to interview everyone, so this one is a case-control study.</p></div>
     ${IC.Link.startNoteHTML(IC.Link.level ? runsAt(IC.Link.level) : 0)}
+    ${IC.Who.fieldHTML()}
     <h2 style="font-size:18px">${IC.Link.level ? 'Your level' : 'Pick your level'}</h2>
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px">${shown.map(([k, n, d]) => `<button class="opt" data-act="level" data-v="${k}"${IC.Link.triesLeft(runsAt(k)) <= 0 ? ' disabled aria-disabled="true"' : ''} style="flex-direction:column;align-items:flex-start;text-align:left;background:var(--win);color:var(--fg)"><b style="font-size:17px">${n}</b><span class="small muted">${d}</span>${tries[k] && tries[k].length ? `<span class="small muted">First score: ${tries[k][0].score} · ${tries[k].length} ${tries[k].length === 1 ? 'attempt' : 'attempts'}</span>` : ''}</button>`).join('')}</div>
-    <p class="small muted" style="margin:0">Your level stays fixed for this run. Your first score at each level is kept, even if you replay. The town, the restaurants, the people and every number in this case are made up for teaching.</p>
+    <p class="small muted" style="margin:0">Your level stays fixed for this run. Your first score at each level is kept, even if you replay. ${IC.Link.CLOCK_NOTE} The town, the restaurants, the people and every number in this case are made up for teaching.</p>
     ${IC.Link.rubricHTML(rubricGroups(IC.Link.level || 'mph'), RUBRIC_BREACH, WRITTEN_NOTE)}
     ${IC.Export.panelHTML({ compact: true })}</div>`);
 }
-function attempts() { try { return JSON.parse(localStorage.getItem(KEY + '-attempts') || '{}'); } catch (e) { return {}; } }
-function recordAttempt(rec) { if (S.scored) return; const a = attempts(); (a[S.level] = a[S.level] || []).push(rec); try { localStorage.setItem(KEY + '-attempts', JSON.stringify(a)); } catch (e) {} S.scored = true; S.result = rec; }
+function attempts() { try { return JSON.parse(localStorage.getItem(IC.Who.attemptsKey(KEY, S && S.student)) || '{}'); } catch (e) { return {}; } }
+function recordAttempt(rec) { if (S.scored) return; const a = attempts(); (a[S.level] = a[S.level] || []).push(rec); try { localStorage.setItem(IC.Who.attemptsKey(KEY, S && S.student), JSON.stringify(a)); } catch (e) {} S.scored = true; S.result = rec; }
 
 /* ---------- mail ---------- */
 function mails() {
@@ -247,8 +248,8 @@ function mails() {
       body: ['Since the weekend we’ve seen dozens of people with diarrhea, cramps and fever, and the lab is growing Salmonella from their stool. Nearly all of them ate out in town in the few days before, at a lot of different restaurants.', 'We saw a smaller bump like this about ten days ago. Can someone call us back?'] },
     { id: 'm2', from: 'State epidemiologist', av: '#7A2E22', ini: 'SE', t: at(0, 17, 40), subj: 'Harlow Bend reports',
       body: ['More than 300 people in and around Harlow Bend have reported diarrheal illness since early September, in two bursts. That’s far more than the field team can interview this week.', `We’ve put a random sample of ${D.reports.length - D.reports.filter(p => p.traveler).length} reports into your line list for the study, including some that may turn out not to be this outbreak.`] },
-    { id: 'm3', from: 'Supervisor', av: '#6B5BA8', ini: 'SV', t: at(1, 7, 31), subj: 'Harlow Bend: you have point',
-      body: ['Morning. Harlow Bend is yours. In the first burst, two weeks ago, the team visited four restaurants, found sick cooks and servers at each, and wrote them up as food-handler problems. Now it’s back, and bigger.', 'The health officer wants a briefing by Thursday at noon: what’s making people sick, how sure we are, and what restaurants and the public should do.', 'We’ll run a case-control study: interview the cases, then about two controls per case from people who ate at the same restaurants in the same weeks and didn’t get sick.', isE() ? 'Standard order: write your case definition before you start calling people.' : 'Standard order: write your case definition before you start calling people. And our usual protocol stands: if anything about an outbreak doesn’t add up, the law enforcement liaison line is in the phone.'] },
+    { id: 'm3', from: 'Supervisor', av: '#6B5BA8', ini: 'SV', t: at(1, 7, 31), subj: 'Harlow Bend: this one is yours',
+      body: ['Morning. Harlow Bend is yours. In the first burst, two weeks ago, the team visited four restaurants, found sick cooks and servers at each, and wrote them up as food-handler problems. Now it’s back, and bigger.', 'The health officer wants a briefing by Thursday at noon: what’s making people sick, how sure we are, and what restaurants and the public should do.', 'We’ll run a case-control study: interview the cases, then about two controls per case from people who ate at the same restaurants in the same weeks and didn’t get sick.', isE() ? 'As always: write your case definition before you start calling people.' : 'As always: write your case definition before you start calling people. And our usual protocol stands: if anything about an outbreak doesn’t add up, the law enforcement liaison line is in the phone.'] },
     { id: 'm4', from: 'Restaurant owners’ association', av: '#1F5FA8', ini: 'RA', t: at(1, 7, 52), subj: 'RE: the restaurants you asked about', attach: 'harlowbend_restaurants.xlsx',
       body: ['Attached: the ten restaurants your team asked about, with receipts and reservations from Sep 7 to 25.', 'All ten have salad bars. They’re independent places, no chains, with different owners and cooks. Some buy from the same distributors, most don’t.'], act: ['ll', 'Open the line list'] },
     { id: 'm6', from: 'State lab', av: '#7A2E22', ini: 'SL', t: SER_T, subj: 'Serotype results posted: HBM-03', body: ['Serotype results on stool isolates from the Harlow Bend patients are posted to the lab portal.'], act: ['lab', 'Open the lab portal'] }
@@ -307,7 +308,7 @@ function renderBar() {
   const u = unread();
   $('bar').innerHTML = APPS.map(([id, label, glyph, col]) =>
     `<button class="app" data-act="open" data-id="${id}" ${S.app === id ? 'aria-current="page"' : ''}><span class="ic" style="background:${col}" aria-hidden="true">${glyph}</span>${label}${id === 'mail' && u ? `<span class="badge">${u}</span>` : ''}</button>`).join('') +
-    `<div class="tray"><button class="trayb" data-act="calc">Calculator</button><button class="trayb" data-act="theme" aria-label="Switch light or dark">◐</button><span class="clk mono">${fmtClock(now())}</span></div>`;
+    `<div class="tray"><button class="trayb" data-act="calc">Calculator</button><button class="trayb" data-act="theme" aria-label="Switch light or dark">Light/dark</button><span class="clk mono">${fmtClock(now())}</span></div>`;
 }
 function notepadHTML() {
   const ts = tasks(); const firstOpen = ts.findIndex(t => !t[1]);
@@ -315,7 +316,8 @@ function notepadHTML() {
 }
 function renderSide() {
   $('side').innerHTML = `<div class="clockcard"><span class="eyebrow">Case clock</span><span class="eyebrow">Day ${caseDay(S.clock)}</span><span class="big">${fmtClock(now())}</span><span class="muted small" style="grid-column:1 / -1">Briefing due Thu 12:00 PM</span>${!S.brief.sent && now() > DUE ? '<span class="late small">Your briefing is late</span>' : ''}</div>` + notepadHTML() +
-    `<button class="btn sm" data-act="restart" style="align-self:flex-start;background:transparent;color:var(--bar-fg);border-color:rgba(255,255,255,.25)">Start the case over</button>`;
+    `${IC.Who.lineHTML(S.student)}<button class="btn sm" data-act="restart" style="align-self:flex-start;background:transparent;color:var(--bar-fg);border-color:rgba(255,255,255,.25)">Start the case over</button>`;
+  IC.Who.mobile($('side'));
 }
 function win(title, right, body) { return `<div class="titlebar"><span class="dots" aria-hidden="true"><span></span><span></span><span></span></span><span class="wtitle" tabindex="-1">${title}</span>${right ? `<span class="right">${right}</span>` : ''}</div>${body}`; }
 
@@ -347,12 +349,12 @@ function pushbackHTML() {
 
 function viewForms() {
   const d = S.def; const dis = S.defApplied ? 'disabled' : '';
-  const chk = (group, s) => `<label><input type="checkbox" data-def="${group}" value="${s}" ${d[group].includes(s) ? 'checked' : ''} ${dis}>${CRIT_LABEL[s]}</label>`;
-  const res = S.defApplied ? `<div class="note good">Locked ${fmtClock(S.defLockedAt)}. <b class="mono">${cases().length}</b> of the ${reportsVisible().length} reports in your line list meet it right now. Every later count uses this definition. Reports that don’t meet it sit out the analysis; they aren’t controls.</div>` : (S.defRevised ? '<div class="note warn">You reopened your definition after the lab results. Lock it again, then redo the curve and the tables.</div>' : '');
+  const chk = (group, s) => `<label><input type="checkbox" data-def="${group}" value="${s}" ${d[group].includes(s) ? 'checked' : ''} ${group === 'anyOf' && d.required.includes(s) ? 'disabled title="Already required above"' : ''} ${dis}>${CRIT_LABEL[s]}</label>`;
+  const res = S.defApplied ? `<div class="note good">Locked ${fmtClock(S.defLockedAt)}, after checking it with your supervisor and the clinic. <b class="mono">${cases().length}</b> of the ${reportsVisible().length} reports in your line list meet it right now. Every later count uses this definition. Reports that don’t meet it sit out the analysis; they aren’t controls.</div>` : (S.defRevised ? '<div class="note warn">You reopened your definition after the lab results. Lock it again, then redo the curve and the tables.</div>' : '');
   return win('Forms · Case definition', S.defApplied ? 'locked' : 'draft', `<div class="wbody">
     <div><span class="eyebrow">Harlow Bend outbreak · case definition</span><h1 style="font-size:24px;margin-top:4px">Who counts as a case?</h1><p class="muted" style="margin:6px 0 0;max-width:64ch">Person: ate at one of the ten Harlow Bend restaurants between Sep 7 and Sep 25. Place: those restaurants. The symptoms, the lab evidence and the time window are yours to set. Once you lock it, you judge every report the same way.</p></div>
     <fieldset><legend>Must have all of these</legend><div class="checks">${CRIT.map(s => chk('required', s)).join('')}</div></fieldset>
-    <fieldset><legend>Plus at least <select id="minAny" data-defnum="minAnyOf" aria-label="How many of these a case needs, at least" ${dis}>${[0, 1, 2, 3].map(n => `<option value="${n}" ${d.minAnyOf === n ? 'selected' : ''}>${n}</option>`).join('')}</select> of these</legend><div class="checks">${CRIT.map(s => chk('anyOf', s)).join('')}</div></fieldset>
+    <fieldset><legend>Plus at least <select id="minAny" data-defnum="minAnyOf" aria-label="How many of these a case needs, at least" ${dis}>${[0, 1, 2, 3].map(n => `<option value="${n}" ${d.minAnyOf === n ? 'selected' : ''}>${n}</option>`).join('')}</select> of these <span class="muted small" style="font-weight:400">(0 means no extra symptoms needed)</span></legend><div class="checks">${CRIT.map(s => chk('anyOf', s)).join('')}</div></fieldset>
     <fieldset><legend>Timing and exclusions</legend><div style="display:grid;gap:10px">
       <div class="row"><span id="hrLbl">Symptoms began within</span><select id="maxHours" data-defnum="maxHours" aria-labelledby="hrLbl hrAfter" ${dis}><option value="0" ${!d.maxHours ? 'selected' : ''}>Choose…</option>${[24, 48, 72, 144, 240].map(n => `<option value="${n}" ${d.maxHours === n ? 'selected' : ''}>${n} hours</option>`).join('')}</select><span class="muted small" id="hrAfter">after the restaurant meal</span></div>
       <label><input type="checkbox" data-defflag="exclOther" ${d.exclOther ? 'checked' : ''} ${dis}>Leave out anyone whose stool grew a different organism</label></div></fieldset>
@@ -412,7 +414,7 @@ function viewPhone() {
   if (S.call.step === 0) asks = `<button class="ask" data-act="callstart">Call case #${p.id}, ${esc(p.first)} ${esc(p.last)}</button>`;
   else if (S.call.step === 1) asks = `<span class="eyebrow">Ask next</span><button class="ask" data-act="callq" data-v="open">“Walk me through that meal and the three days before it.”</button><button class="ask" data-act="callq" data-v="lead">“Did you eat from the salad bar? That’s usually where these things come from.”</button>`;
   else if (S.call.step === 2) asks = `<span class="eyebrow">Ask next</span><button class="ask" data-act="callg" data-v="yes">“Do you know anyone else who got sick after eating in town?”</button><button class="ask" data-act="callg" data-v="no">“Thank you, that’s everything I need.”</button>`;
-  else asks = `<div class="note ${S.call.open ? 'good' : 'warn'}">${S.call.open ? 'Open questions let people remember on their own, and they cover the days before the meal too.' : 'A leading question tells people what answer you want, and the field team copied your wording for the other interviews.'}</div><div class="note ${S.call.others ? 'good' : 'warn'}">${S.call.others ? 'Three travelers, reported by their home county, are on your line list now.' : 'You didn’t ask who else got sick.'}</div><button class="btn primary" data-act="open" data-id="ll">Open the line list</button>`;
+  else asks = `<p class="small muted" style="margin:0">These calls and the team’s follow-up calls took until ${fmtClock(now())}.</p><div class="note ${S.call.open ? 'good' : 'warn'}">${S.call.open ? 'Open questions let people remember on their own, and they cover the days before the meal too.' : 'A leading question tells people what answer you want, and the field team copied your wording for the other interviews.'}</div><div class="note ${S.call.others ? 'good' : 'warn'}">${S.call.others ? 'Three travelers, reported by their home county, are on your line list now.' : 'You didn’t ask who else got sick.'}</div><button class="btn primary" data-act="open" data-id="ll">Open the line list</button>`;
   return win('Phone', S.call.step >= 1 && S.call.step < 3 ? 'On call' : '', `<h1 class="sr-only">Phone</h1><div class="callhead"><span class="av" style="background:rgba(0,0,0,.28)">#${p.id}</span><div><div style="font-weight:700">${esc(p.first)} ${esc(p.last)} · ${p.age}</div><div class="small">Case interview · ate at ${esc(restName(p.rest))}</div></div></div><div class="call"><div class="bubbles">${S.call.step ? b.map(([w, t]) => `<div class="b ${w}">${esc(t)}</div>`).join('') : '<p class="muted">Not connected.</p>'}</div><div class="asks">${asks}</div></div>${le}`);
 }
 function cap(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
@@ -744,11 +746,11 @@ function viewDebrief() {
   const vName = (VERDICT.find(v => v[0] === S.brief.verdict) || ['', '—'])[1].split(':')[0];
   return win('After-action review', 'Case closed', `<div class="wbody" style="display:flex;flex-direction:row;flex-wrap:wrap;gap:24px;align-items:flex-start">
     <div class="folder" style="flex:1 1 320px;min-width:0"><span class="stamp">CLOSED</span><h1 style="font-size:28px;margin:14px 0 10px">Main Street</h1>
-    <dl style="margin:0;display:grid;grid-template-columns:130px minmax(0,1fr);gap:8px 12px"><dt class="muted">Agent</dt><dd style="margin:0"><i>Salmonella</i> Typhimurium, one strain</dd><dt class="muted">Vehicle</dt><dd style="margin:0">Salad bars at ten restaurants</dd><dt class="muted">Cause</dt><dd style="margin:0">Deliberate contamination, established later by law enforcement</dd><dt class="muted">Cases</dt><dd style="margin:0" class="mono">${cases().length} cases · ${controls().length} controls</dd><dt class="muted">Key measure</dt><dd style="margin:0" class="mono">OR ${f2(f.or)} (${ci2(f.lo, f.hi)})</dd><dt class="muted">Lettuce</dt><dd style="margin:0" class="mono">crude ${f2(sx.crudeOr)}, adjusted ${f2(sx.mhOr)}</dd><dt class="muted">Your call</dt><dd style="margin:0">${esc(vName)}</dd><dt class="muted">Law enforcement</dt><dd style="margin:0">${S.le.called ? `Called ${fmtClock(S.le.at)}, ${RATING_TEXT[S.le.rating]}` : 'Never called'}</dd></dl></div>
+    <dl style="margin:0;display:grid;grid-template-columns:130px minmax(0,1fr);gap:8px 12px"><dt class="muted">Agent</dt><dd style="margin:0"><i>Salmonella</i> Typhimurium, one strain</dd><dt class="muted">Vehicle</dt><dd style="margin:0">Salad bars at ten restaurants</dd><dt class="muted">Cause</dt><dd style="margin:0">Deliberate contamination, established later by law enforcement</dd><dt class="muted">Cases</dt><dd style="margin:0" class="mono">${cases().length} cases · ${controls().length} controls</dd><dt class="muted">Key measure</dt><dd style="margin:0" class="mono">OR ${f2(f.or)}${isU() ? '' : ` (${ci2(f.lo, f.hi)})`}</dd><dt class="muted">Lettuce</dt><dd style="margin:0" class="mono">crude ${f2(sx.crudeOr)}, adjusted ${f2(sx.mhOr)}</dd><dt class="muted">Your call</dt><dd style="margin:0">${esc(vName)}</dd><dt class="muted">Law enforcement</dt><dd style="margin:0">${S.le.called ? `Called ${fmtClock(S.le.at)}, ${RATING_TEXT[S.le.rating]}` : 'Never called'}</dd></dl></div>
     <div style="flex:2 1 420px;min-width:0;display:flex;flex-direction:column;gap:14px">
     <div class="row" style="justify-content:space-between"><div class="who"><span class="av" style="background:#6B5BA8">SV</span><div><b>Supervisor</b><div class="small muted">Fri 4:30 PM · ${LEVEL_NAMES[S.level] || ''} · attempt ${tries.length}${tries.length > 1 ? `, first score ${tries[0].score}` : ''}</div></div></div><div style="text-align:right"><div class="mono" style="font-size:36px;font-weight:600;line-height:1">${total}</div><div class="small muted">of 100</div></div></div>
     <div>${groups.map(([n, w, v]) => `<div class="skill"><span>${n} <span class="muted small">· ${w}</span></span><span class="bar" aria-hidden="true"><i style="width:${v * 5}%"></i></span><span class="mono" style="text-align:right">${v}/20</span></div>`).join('')}</div>
-    <ul style="margin:0;padding-left:20px;display:grid;gap:6px;max-width:66ch">${notes.map(n => `<li>${esc(n)}</li>`).join('')}</ul>
+    <ul style="margin:0;padding-left:20px;display:grid;gap:6px;max-width:66ch">${notes.slice(0, 3).map(n => `<li>${esc(n)}</li>`).join('')}</ul>${notes.length > 3 ? `<details class="rubric" style="max-width:66ch;border:1px solid var(--line);border-radius:8px"><summary>${notes.length - 3} more ${notes.length - 3 === 1 ? 'note' : 'notes'} on this run</summary><ul style="margin:0;padding:10px 14px 12px 34px;display:grid;gap:6px">${notes.slice(3).map(n => `<li>${esc(n)}</li>`).join('')}</ul></details>` : ''}
     <h2 style="font-size:17px;margin-top:6px">Your calls and emails</h2><ul style="margin:0;padding-left:20px;display:grid;gap:6px;max-width:66ch">${trapRows}</ul>
     ${S.brief.defense ? `<div class="note"><span class="eyebrow">Your written defense</span><br>${esc(S.brief.defense)}</div>` : ''}
     ${isE() && S.brief.limits ? `<div class="note"><span class="eyebrow">Your limitations section</span><br>${esc(S.brief.limits)}<br><span class="small muted">${limNote()}</span></div>` : ''}
@@ -847,7 +849,7 @@ window.ICExport = {
     const put = r => { if (!r) return; if (r.row) Object.assign(r.row, extra); else r.pilot = Object.assign(r.pilot || {}, extra); };
     const a = attempts(); const list = a[S.level] || []; const fin = S.result && S.result.finishedAt;
     put(list.find(r => r && r.finishedAt === fin) || list[list.length - 1]); put(S.result);
-    try { localStorage.setItem(KEY + '-attempts', JSON.stringify(a)); } catch (e) {}
+    try { localStorage.setItem(IC.Who.attemptsKey(KEY, S && S.student), JSON.stringify(a)); } catch (e) {}
     render(); const h = $('pilot-h'); if (h) { h.tabIndex = -1; h.focus({ preventScroll: true }); }
   },
   attempts: () => { const a = attempts(); return Object.keys(a).reduce((out, k) => out.concat(a[k]), []); },
@@ -1070,7 +1072,7 @@ document.addEventListener('click', e => {
   if (a === 'calc') { S.calcOpen = !S.calcOpen; render(); if (S.calcOpen) { const i = $('calcin'); if (i) i.focus(); } return; }
   if (a === 'theme') { const r = document.documentElement; const dark = r.dataset.theme ? r.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches; r.dataset.theme = dark ? 'light' : 'dark'; return; }
   if (a === 'lockdef') return lockDef();
-  if (a === 'level') { if (el.disabled || (IC.Link.level && el.dataset.v !== IC.Link.level) || IC.Link.triesLeft((attempts()[el.dataset.v] || []).length) <= 0) return; S.level = el.dataset.v; S.startedAt = new Date().toISOString(); S.app = 'mail'; render(); return; }
+  if (a === 'level') { const who = IC.Who.take(); if (!who) { toast('Type your name or student ID first.'); const i = $('ic-who'); if (i) i.focus(); return; } { const prev = IC.Who.saved(KEY, who); if (prev && prev.v === S.v && prev.level === el.dataset.v && !prev.scored && prev.seed) { S = prev; build(); render(); toast('Welcome back. Picking up your saved run.'); return; } } S.student = who; if (el.disabled || (IC.Link.level && el.dataset.v !== IC.Link.level) || IC.Link.triesLeft((attempts()[el.dataset.v] || []).length) <= 0) return; S.level = el.dataset.v; S.startedAt = new Date().toISOString(); S.app = 'mail'; render(); return; }
   if (a === 'trap') return sendTrap(id);
   if (a === 'callstart') { S.call.step = 1; render(); return; }
   if (a === 'callq') { S.call.open = el.dataset.v === 'open'; S.pts.open = S.call.open ? 3 : 0; S.call.step = 2; syncData(); render(); return; }
@@ -1094,6 +1096,7 @@ document.addEventListener('click', e => {
   if (a === 'sendbrief') return sendBrief();
   if (a === 'push') return sendPush();
   if (a === 'replay') { if (IC.Link.triesLeft((attempts()[S.level] || []).length) <= 0) return; S = fresh(IC.Link.data ? IC.Link.seed('main', 'main-2026') : 'main-' + Math.random().toString(36).slice(2, 8)); build(); render(); toast(IC.Link.data ? 'Same dataset as everyone on your link. Fresh start.' : 'New dataset. Same town, different diners.'); return; }
+  if (a === 'notme') { save(); IC.Who.clear(); S = fresh(); build(); render(); toast('Saved. The next person can start their own run.'); return; }
   if (a === 'restart') { if (S.scored && IC.Link.triesLeft((attempts()[S.level] || []).length) <= 0) return; if (el.dataset.confirm !== '1') { el.dataset.confirm = '1'; el.textContent = 'Tap again to erase your progress'; return; } S = fresh(S.seed); build(); render(); toast('Case restarted'); return; }
 });
 document.addEventListener('input', e => {
@@ -1103,7 +1106,7 @@ document.addEventListener('input', e => {
 });
 document.addEventListener('change', e => {
   const t = e.target;
-  if (t.dataset.def) { const arr = S.def[t.dataset.def]; const i = arr.indexOf(t.value); if (t.checked && i < 0) arr.push(t.value); if (!t.checked && i >= 0) arr.splice(i, 1); save(); return; }
+  if (t.dataset.def) { const arr = S.def[t.dataset.def]; const i = arr.indexOf(t.value); if (t.checked && i < 0) arr.push(t.value); if (!t.checked && i >= 0) arr.splice(i, 1); if (t.dataset.def === 'required') { const j = S.def.anyOf.indexOf(t.value); if (t.checked && j >= 0) S.def.anyOf.splice(j, 1); render(); } save(); return; }
   if (t.dataset.defnum) { S.def[t.dataset.defnum] = Number(t.value); save(); return; }
   if (t.dataset.defflag) { S.def[t.dataset.defflag] = t.checked; save(); return; }
   if (t.dataset.filter) { S.ll.filters[t.dataset.filter] = t.value; render(); return; }

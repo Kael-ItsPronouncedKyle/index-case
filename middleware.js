@@ -7,6 +7,8 @@
 // Visitors get the browser's own sign-in box. The username can be anything unless
 // SITE_USERNAME is also set; only the password is checked. To turn the lock off again,
 // delete SITE_PASSWORD and redeploy.
+//
+// INSTRUCTOR_PASSWORD (optional) puts a separate password on /instructor/ only.
 
 // Same response that next() from @vercel/functions builds: carry on to the page as normal.
 function carryOn() {
@@ -30,13 +32,42 @@ function decode(b64) {
   } catch (e) { return null; }
 }
 
+function ask(realm, text) {
+  return new Response(text, {
+    status: 401,
+    headers: {
+      'WWW-Authenticate': `Basic realm="${realm}", charset="UTF-8"`,
+      'Content-Type': 'text/plain; charset=utf-8',
+      'Cache-Control': 'no-store',
+    },
+  });
+}
+
+function sentPassword(request) {
+  const m = (request.headers.get('authorization') || '').match(/^Basic\s+(.+)$/i);
+  if (!m) return null;
+  const pair = decode(m[1].trim());
+  if (pair === null) return null;
+  const cut = pair.indexOf(':');
+  return { user: cut < 0 ? pair : pair.slice(0, cut), pass: cut < 0 ? '' : pair.slice(cut + 1) };
+}
+
 export default function middleware(request) {
   const env = (globalThis.process && globalThis.process.env) || {};
+  const path = new URL(request.url).pathname;
+
+  // Optional second lock on the instructor page (INSTRUCTOR_PASSWORD), so students who have the
+  // site password still can't open it. Off until that variable is set.
+  if (env.INSTRUCTOR_PASSWORD && /^\/instructor(\/|$)/.test(path)) {
+    const got = sentPassword(request);
+    if (got && same(got.pass, env.INSTRUCTOR_PASSWORD)) return carryOn();
+    return ask('Index Case instructors', 'This page is for instructors. Ask the course lead for the instructor password.');
+  }
+
   const password = env.SITE_PASSWORD;
   if (!password) return carryOn();
 
   // Vercel's own analytics script and its page-view reports stay open.
-  const path = new URL(request.url).pathname;
   if (path.startsWith('/_vercel/')) return carryOn();
 
   const auth = request.headers.get('authorization') || '';

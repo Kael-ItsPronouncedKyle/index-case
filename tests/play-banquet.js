@@ -10,8 +10,9 @@ function play(level, opts = {}) {
   const profile = opts.profile || 'good'; const good = profile === 'good';
   const g = open('banquet', opts.query != null ? opts.query : '', opts);
   const log = [];
-  const pick = good ? BEST : WORST;
+  const pick = Object.assign({}, good ? BEST : WORST, opts.pick || {});
   if (!g.has('level', { v: level })) throw new Error('no level card ' + level);
+  if (g.q('#ic-who')) g.type('#ic-who', opts.who || 'Test Student');
   g.act('level', { v: level });
   const S = () => g.S();
   g.act('mail', { id: 'm1' }); g.act('mail', { id: 'm2' }); g.act('mail', { id: 'm3' });

@@ -7,9 +7,10 @@ const EXKEY = { 'Spa (hot tub)': 'spa', 'Pool': 'pool', 'Lobby fountain': 'fount
 
 function play(level, opts = {}) {
   const good = (opts.profile || 'good') === 'good';
-  const g = open('hotel', opts.query || '', opts); const log = []; const pick = good ? BEST : WORST; const S = () => g.S();
+  const g = open('hotel', opts.query || '', opts); const log = []; const pick = Object.assign({}, good ? BEST : WORST, opts.pick || {}); const S = () => g.S();
   const f2 = x => isFinite(x) ? x.toFixed(2) : 'NA';
   const fill = (bind, v) => { const el = g.q(`[data-bind="${bind}"]`); if (el) g.type(el, v); };
+  if (g.q('#ic-who')) g.type('#ic-who', opts.who || 'Test Student');
   g.act('level', { v: level });
   ['m1', 'm2', 'm3'].forEach(id => { if (g.has('mail', { id })) g.act('mail', { id }); });
   answerTraps(g, pick, log);
