@@ -9,6 +9,10 @@ Outbreak investigation cases for epidemiology students. The live site is built f
 - `tests/` plays each case at every level through its own buttons, in jsdom, on fresh random datasets,
   and checks the CSV export, the link settings, the picker and the instructor page.
   Run: `npm install --no-save jsdom@24.1.3 && node tests/run.js 2` (the number is runs per case, level and profile).
+- `middleware.js` is the password lock (Vercel Routing Middleware). It does nothing until `SITE_PASSWORD` is set in
+  the Vercel project's environment variables and the site is redeployed. Check it with `node tests/middleware-test.js`.
+- Every page loads Vercel Web Analytics (`/_vercel/insights/script.js`); it reports only once Analytics is enabled
+  for the project in the Vercel dashboard.
 - `.github/workflows/check.yml` runs the same checks on every push.
 
 ## Link settings (any case, or the picker, which passes them on)
