@@ -1084,7 +1084,49 @@ const NA_NOTE = 'One of these tables has an empty cell, so its ratio can’t be 
 
 // Told once on the start screen: the case clock only moves when the student acts.
 const CLOCK_NOTE = 'The case clock moves when you act, like locking a definition or making calls. Reading and thinking don’t use any time.';
-IC.Link = { CLOCK_NOTE, isNA, NA_NOTE, LEVELS, NAMES, level, data, tries, seed, dataMode, query, triesLeft, rubricHTML, startNoteHTML };
+
+/* ---------- the order of review notes ---------- */
+// Which scored part a review note is about, tried in this order. A note can only explain one part.
+const NOTE_PARTS = [
+  ['Recognizing a deliberate event', /law enforcement|poisoned|food-handler outbreak|written defense|deliberate/i],
+  ['Limitations', /limitation/i],
+  ['Matched design', /\bmatch(ed|ing)\b.*(design|pair|analysis)/i],
+  ['Resources', /budget|\bline\b|campaign|Culturing all|Paying for|security guards|Compensat/i],
+  ['Confounding', /stratif|confound|adjusted|Mantel/i],
+  ['Descriptive epidemiology', /epi curve|bin width|median|\bcurve\b/i],
+  ['Lab and environment', /sampl|field checks|traceback|cooling tower|lab portal|results (were|never)|environmental/i],
+  ['Case definition', /case definition|definition|window reaches|urine antigen|counted .* (twice|as a)|lab-confirmed|culture-confirmed|norovirus|Campylobacter/i],
+  ['Measures of association', /risk ratio|odds ratio|attack rate|confidence interval|vehicle|responders/i],
+  ['Interviewing and communication', /leading question|who else|briefing|pushed back|deadline|concession|food handling|holding|clinicians|salad bars closed|watch/i]
+];
+// Puts the notes for the parts that lost the most points first, adds a note for any part that lost
+// half its points or more without one, and sets notes.top: how many to show before "more notes".
+// A part scored 0 is never folded away. groups: [[name, based on, points of 20], ...].
+function rankNotes(notes, groups, breach) {
+  if (!notes.length || !groups || !groups.length) return notes;
+  const pts = {}; groups.forEach(g => { pts[g[0]] = g[2]; });
+  const partOf = n => { const hit = NOTE_PARTS.find(([name, re]) => name in pts && re.test(n)); return hit ? hit[0] : null; };
+  const clean = notes.length === 1 && /^Clean work/.test(notes[0]);
+  const items = clean ? [] : notes.map((n, i) => ({ n, i, part: partOf(n), first: breach && i === 0 }));
+  groups.forEach(([name, based, v]) => {
+    if (v > 10 || items.some(x => x.part === name)) return;
+    const n = name === 'Field judgment' ? `Field judgment came to ${v} of 20. Your calls and emails, just below, show which replies cost you.` : `${name} came to ${v} of 20. Go back over the ${based} and compare your answers with the notes in that app.`;
+    items.push({ n, i: 1000 + items.length, part: name, first: false });
+  });
+  if (!items.length) return notes;
+  const lost = x => x.first ? 99 : x.part ? 20 - pts[x.part] : 5;
+  items.sort((a, b) => lost(b) - lost(a) || a.i - b.i);
+  // one note per part first (the costliest parts first), then everything else
+  const seen = new Set(); const lead = [], rest = [];
+  items.forEach(x => { const k = x.first ? '#breach' : x.part || '#other' + x.i; if (seen.has(k)) rest.push(x); else { seen.add(k); lead.push(x); } });
+  const ordered = lead.concat(rest);
+  notes.length = 0; ordered.forEach(x => notes.push(x.n));
+  const mustShow = lead.filter(x => x.first || (x.part && pts[x.part] === 0)).length;
+  notes.top = Math.max(3, mustShow);
+  return notes;
+}
+
+IC.Link = { rankNotes, CLOCK_NOTE, isNA, NA_NOTE, LEVELS, NAMES, level, data, tries, seed, dataMode, query, triesLeft, rubricHTML, startNoteHTML };
 })(typeof IC !== 'undefined' ? IC : (window.IC = window.IC || {}));
 
 /* Index Case: who is playing. Load after export.js.
@@ -1848,6 +1890,7 @@ function viewDebrief() {
     if (missed.length) notes.push(`The budget left out ${missed.join(' and ')}. That’s where the proof of the source and the safe reopening come from.`);
   }
   if (!notes.length) notes.push('Clean work all the way through. On to the next one.');
+  IC.Link.rankNotes(notes, groups, breach);
   const rec = buildRecord(total, groups, notes, breach); recordAttempt(rec);
   const tries = attempts()[S.level] || [rec];
   const trapRows = seenTraps().map(t => { const o = t.opts.find(x => x[0] === S.dec[t.id]); return `<li><b>${esc(t.from)}, “${esc(t.subj)}”</b> ${o ? esc(o[4]) : 'You never replied. Unanswered mail is a choice too.'}</li>`; }).join('');
@@ -1858,7 +1901,7 @@ function viewDebrief() {
     <div style="flex:2 1 420px;min-width:0;display:flex;flex-direction:column;gap:14px">
     <div class="row" style="justify-content:space-between"><div class="who"><span class="av" style="background:#6B5BA8">SV</span><div><b>Supervisor</b><div class="small muted">Fri 4:30 PM · ${LEVEL_NAMES[S.level] || ''} · attempt ${tries.length}${tries.length > 1 ? `, first score ${tries[0].score}` : ''}</div></div></div><div style="text-align:right"><div class="mono" style="font-size:36px;font-weight:600;line-height:1">${total}</div><div class="small muted">of 100</div></div></div>
     <div>${groups.map(([n, w, v]) => `<div class="skill"><span>${n} <span class="muted small">· ${w}</span></span><span class="bar" aria-hidden="true"><i style="width:${v * 5}%"></i></span><span class="mono" style="text-align:right">${v}/20</span></div>`).join('')}</div>
-    <ul style="margin:0;padding-left:20px;display:grid;gap:6px;max-width:66ch">${notes.slice(0, 3).map(n => `<li>${esc(n)}</li>`).join('')}</ul>${notes.length > 3 ? `<details class="rubric" style="max-width:66ch;border:1px solid var(--line);border-radius:8px"><summary>${notes.length - 3} more ${notes.length - 3 === 1 ? 'note' : 'notes'} on this run</summary><ul style="margin:0;padding:10px 14px 12px 34px;display:grid;gap:6px">${notes.slice(3).map(n => `<li>${esc(n)}</li>`).join('')}</ul></details>` : ''}
+    <ul style="margin:0;padding-left:20px;display:grid;gap:6px;max-width:66ch">${notes.slice(0, notes.top || 3).map(n => `<li>${esc(n)}</li>`).join('')}</ul>${notes.length > (notes.top || 3) ? `<details class="rubric" style="max-width:66ch;border:1px solid var(--line);border-radius:8px"><summary>${notes.length - (notes.top || 3)} more ${notes.length - (notes.top || 3) === 1 ? 'note' : 'notes'} on this run</summary><ul style="margin:0;padding:10px 14px 12px 34px;display:grid;gap:6px">${notes.slice(notes.top || 3).map(n => `<li>${esc(n)}</li>`).join('')}</ul></details>` : ''}
     <h2 style="font-size:17px;margin-top:6px">Your calls and emails</h2><ul style="margin:0;padding-left:20px;display:grid;gap:6px;max-width:66ch">${trapRows}</ul>
     ${isE() && S.brief.limits ? `<div class="note"><span class="eyebrow">Your limitations section</span><br>${esc(S.brief.limits)}<br><span class="small muted">${limNote()}</span></div>` : ''}
     ${IC.Link.triesLeft(tries.length) > 0 ? `<div class="row"><button class="btn primary" data-act="replay">${IC.Link.data ? 'Replay this case' : 'Replay with a new dataset'}</button><button class="btn" data-act="restart">Start this case over</button></div>` : `<p class="small muted" style="margin:0">You’ve used the ${IC.Link.tries === 1 ? 'one run' : IC.Link.tries + ' runs'} your instructor allowed at this level.</p>`}

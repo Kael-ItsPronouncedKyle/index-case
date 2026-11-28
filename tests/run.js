@@ -30,6 +30,10 @@ function parseCSV(t) {
     if (r.score == null) fail(`${tag}: no score`);
     if (profile === 'good' && r.score < 95) fail(`${tag}: a careful run scored only ${r.score}`);
     if (profile === 'sloppy' && r.score > 40) fail(`${tag}: a careless run scored ${r.score}`);
+    // parts scored 0 are never folded away
+    const zeros = g.qa('#win .skill').filter(x => /(^|\D)0\/20\s*$/.test(x.textContent.trim())).length;
+    const shown = (g.q('#win .wbody ul') || { children: [] }).children.length;
+    if (shown < Math.min(zeros, 99)) fail(`${tag}: ${zeros} parts scored 0 but only ${shown} notes shown before the fold`);
     const txt = g.d.getElementById('win').textContent;
     const bad = txt.match(new RegExp('.{0,50}' + BAD_TEXT.source + '.{0,30}'));
     if (bad) fail(`${tag}: odd text in the review: "${bad[0]}"`);

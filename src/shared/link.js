@@ -72,5 +72,47 @@ const NA_NOTE = 'One of these tables has an empty cell, so its ratio can’t be 
 
 // Told once on the start screen: the case clock only moves when the student acts.
 const CLOCK_NOTE = 'The case clock moves when you act, like locking a definition or making calls. Reading and thinking don’t use any time.';
-IC.Link = { CLOCK_NOTE, isNA, NA_NOTE, LEVELS, NAMES, level, data, tries, seed, dataMode, query, triesLeft, rubricHTML, startNoteHTML };
+
+/* ---------- the order of review notes ---------- */
+// Which scored part a review note is about, tried in this order. A note can only explain one part.
+const NOTE_PARTS = [
+  ['Recognizing a deliberate event', /law enforcement|poisoned|food-handler outbreak|written defense|deliberate/i],
+  ['Limitations', /limitation/i],
+  ['Matched design', /\bmatch(ed|ing)\b.*(design|pair|analysis)/i],
+  ['Resources', /budget|\bline\b|campaign|Culturing all|Paying for|security guards|Compensat/i],
+  ['Confounding', /stratif|confound|adjusted|Mantel/i],
+  ['Descriptive epidemiology', /epi curve|bin width|median|\bcurve\b/i],
+  ['Lab and environment', /sampl|field checks|traceback|cooling tower|lab portal|results (were|never)|environmental/i],
+  ['Case definition', /case definition|definition|window reaches|urine antigen|counted .* (twice|as a)|lab-confirmed|culture-confirmed|norovirus|Campylobacter/i],
+  ['Measures of association', /risk ratio|odds ratio|attack rate|confidence interval|vehicle|responders/i],
+  ['Interviewing and communication', /leading question|who else|briefing|pushed back|deadline|concession|food handling|holding|clinicians|salad bars closed|watch/i]
+];
+// Puts the notes for the parts that lost the most points first, adds a note for any part that lost
+// half its points or more without one, and sets notes.top: how many to show before "more notes".
+// A part scored 0 is never folded away. groups: [[name, based on, points of 20], ...].
+function rankNotes(notes, groups, breach) {
+  if (!notes.length || !groups || !groups.length) return notes;
+  const pts = {}; groups.forEach(g => { pts[g[0]] = g[2]; });
+  const partOf = n => { const hit = NOTE_PARTS.find(([name, re]) => name in pts && re.test(n)); return hit ? hit[0] : null; };
+  const clean = notes.length === 1 && /^Clean work/.test(notes[0]);
+  const items = clean ? [] : notes.map((n, i) => ({ n, i, part: partOf(n), first: breach && i === 0 }));
+  groups.forEach(([name, based, v]) => {
+    if (v > 10 || items.some(x => x.part === name)) return;
+    const n = name === 'Field judgment' ? `Field judgment came to ${v} of 20. Your calls and emails, just below, show which replies cost you.` : `${name} came to ${v} of 20. Go back over the ${based} and compare your answers with the notes in that app.`;
+    items.push({ n, i: 1000 + items.length, part: name, first: false });
+  });
+  if (!items.length) return notes;
+  const lost = x => x.first ? 99 : x.part ? 20 - pts[x.part] : 5;
+  items.sort((a, b) => lost(b) - lost(a) || a.i - b.i);
+  // one note per part first (the costliest parts first), then everything else
+  const seen = new Set(); const lead = [], rest = [];
+  items.forEach(x => { const k = x.first ? '#breach' : x.part || '#other' + x.i; if (seen.has(k)) rest.push(x); else { seen.add(k); lead.push(x); } });
+  const ordered = lead.concat(rest);
+  notes.length = 0; ordered.forEach(x => notes.push(x.n));
+  const mustShow = lead.filter(x => x.first || (x.part && pts[x.part] === 0)).length;
+  notes.top = Math.max(3, mustShow);
+  return notes;
+}
+
+IC.Link = { rankNotes, CLOCK_NOTE, isNA, NA_NOTE, LEVELS, NAMES, level, data, tries, seed, dataMode, query, triesLeft, rubricHTML, startNoteHTML };
 })(typeof IC !== 'undefined' ? IC : (window.IC = window.IC || {}));
