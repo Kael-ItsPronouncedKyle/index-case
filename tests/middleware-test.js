@@ -32,6 +32,8 @@ const fs = require('fs'); const path = require('path'); const os = require('os')
     for (const p of [prev, prev + 'banquet/', prev.slice(0, -1)]) if (!passes(mw(req(p)))) fail(`set: test copy ${p} should open`);
     if (mw(req(prev.slice(0, -2) + '/')).status !== 401) fail('set: a near-miss test copy path should get 401');
     if (mw(req('/instructor/' + prev)).status !== 401) fail('set: test copy path elsewhere in the URL should get 401');
+    const st = await mw(req(prev + 'lock-status')).text();
+    if (!/is set/.test(st) || /pä55/.test(st)) fail('lock-status should say set and never show the password');
     if (fs.existsSync(path.join(__dirname, '..', built, 'instructor'))) fail('test copy must not include the instructor page');
   }
 

@@ -70,6 +70,14 @@ export default function middleware(request) {
     return ask('Index Case instructors', 'This page is for instructors. Ask the course lead for the instructor password.');
   }
 
+  // Lock check page inside the test copy: says whether this code runs and whether SITE_PASSWORD
+  // reached it. It never shows the password.
+  if (PREVIEW && path === PREVIEW + 'lock-status') {
+    return new Response('Lock code is running. SITE_PASSWORD is ' + (env.SITE_PASSWORD ? 'set' : 'not set') + '.\n', {
+      headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' },
+    });
+  }
+
   const password = env.SITE_PASSWORD;
   if (!password) return carryOn();
 
