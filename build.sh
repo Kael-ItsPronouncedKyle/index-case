@@ -18,4 +18,11 @@ page hotel/index.html $S/hotel/hotel-head.html $S/hotel/hotel-engine.js $S/hotel
 page mainstreet/index.html $S/mainstreet/ms-head.html $S/mainstreet/ms-engine.js $S/mainstreet/mainstreet.js
 cp $S/picker/index.html index.html
 if [ -f $S/instructor/index.html ]; then mkdir -p instructor; cp $S/instructor/index.html instructor/index.html; fi
+# Test copy for checking the live site while the password lock is on (no instructor page).
+# middleware.js lets this one folder through without the password. To remove it: delete these
+# lines, the PREVIEW line in middleware.js and the folder itself, then push.
+PREVIEW=check-vc32yf3ienjzb2ef3ogupb4dphi7
+rm -rf "$PREVIEW"; mkdir -p "$PREVIEW"
+cp index.html "$PREVIEW/index.html"
+for d in banquet hotel mainstreet; do mkdir -p "$PREVIEW/$d"; cp "$d/index.html" "$PREVIEW/$d/index.html"; done
 echo built

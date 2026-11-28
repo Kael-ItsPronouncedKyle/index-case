@@ -20,7 +20,7 @@ jobs:
       - name: Built pages match the source
         run: |
           sh build.sh
-          git diff --exit-code -- index.html banquet hotel mainstreet instructor || { echo "The built pages are out of date. Run sh build.sh and commit the result."; exit 1; }
+          git diff --exit-code -- index.html banquet hotel mainstreet instructor check-* || { echo "The built pages are out of date. Run sh build.sh and commit the result."; exit 1; }
       - name: Password lock behaves
         run: node tests/middleware-test.js
       - name: Play every case at every level

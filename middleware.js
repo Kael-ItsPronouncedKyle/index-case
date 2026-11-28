@@ -52,6 +52,12 @@ function sentPassword(request) {
   return { user: cut < 0 ? pair : pair.slice(0, cut), pass: cut < 0 ? '' : pair.slice(cut + 1) };
 }
 
+// A test copy of the picker and the three cases (no instructor page), built by build.sh, that opens
+// without the password so the live site can be checked while the lock is on. Anyone with this
+// path can play the test copy. To remove it, delete this line, the PREVIEW lines in build.sh and
+// the folder, then push.
+const PREVIEW = '/check-vc32yf3ienjzb2ef3ogupb4dphi7/';
+
 export default function middleware(request) {
   const env = (globalThis.process && globalThis.process.env) || {};
   const path = new URL(request.url).pathname;
@@ -69,6 +75,7 @@ export default function middleware(request) {
 
   // Vercel's own analytics script and its page-view reports stay open.
   if (path.startsWith('/_vercel/')) return carryOn();
+  if (PREVIEW && (path.startsWith(PREVIEW) || path + '/' === PREVIEW)) return carryOn();
 
   const auth = request.headers.get('authorization') || '';
   const m = auth.match(/^Basic\s+(.+)$/i);

@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<script>window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };</script>
+<script defer src="/_vercel/insights/script.js"></script>
+<title>Index Case Assignments</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&family=Caveat:wght@500;700&display=swap">
+<style>
+/* Layout: the same county epidemiologist's work computer as the cases. Slate desktop, one open
+   window ("Case assignments") holding a manila folder per case, a handwritten notepad on the right.
+   On phones the notepad drops below the window. Tokens match The Banquet and The Hotel. */
+:root {
+  --desk: #2F3D4A; --desk-2: #3B4C5C;
+  --win: #FFFFFF; --win-2: #F3F5F7; --win-3: #E9EDF1; --line: #D3DAE0; --line-2: #E8ECEF;
+  --fg: #1B2530; --muted: #4F5D6B; --accent: #1F5FA8; --accent-ink: #FFFFFF; --accent-soft: #EAF1FA;
+  --paper: #FFF6C9; --paper-rule: #E8DB98; --paper-ink: #2A3340;
+  --manila: #E9D9A6; --manila-tab: #DCC98F; --folder-muted: #4A5663; --stamp: #8F2F1E;
+  --desk-ink: #E8EEF3; --desk-muted: #B9C5D0;
+  --font-ui: Inter, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, Menlo, Consolas, monospace;
+  --font-hand: Caveat, 'Comic Sans MS', cursive;
+  --shadow: 0 18px 50px rgba(0,0,0,.35);
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --desk: #121A21; --desk-2: #1B2731; --win: #18222C; --win-2: #1F2B36; --win-3: #26333F; --line: #34434F; --line-2: #2A3743;
+  --fg: #E3EAF0; --muted: #9AA9B6; --accent: #6FA8E8; --accent-ink: #0B1520; --accent-soft: #1C3148;
+  --paper: #3A3520; --paper-rule: #4D4628; --paper-ink: #F2E8B8;
+  --manila: #4A4126; --manila-tab: #5A4F2E; --folder-muted: #D3DBE2; --stamp: #F7AE9F;
+  --desk-ink: #E3EAF0; --desk-muted: #A9B6C2; color-scheme: dark; } }
+:root[data-theme="dark"] {
+  --desk: #121A21; --desk-2: #1B2731; --win: #18222C; --win-2: #1F2B36; --win-3: #26333F; --line: #34434F; --line-2: #2A3743;
+  --fg: #E3EAF0; --muted: #9AA9B6; --accent: #6FA8E8; --accent-ink: #0B1520; --accent-soft: #1C3148;
+  --paper: #3A3520; --paper-rule: #4D4628; --paper-ink: #F2E8B8;
+  --manila: #4A4126; --manila-tab: #5A4F2E; --folder-muted: #D3DBE2; --stamp: #F7AE9F;
+  --desk-ink: #E3EAF0; --desk-muted: #A9B6C2; color-scheme: dark; }
+
+* { box-sizing: border-box; }
+html, body { min-height: 100%; }
+body { margin: 0; background: var(--desk); background-image: radial-gradient(circle at 70% 25%, var(--desk-2) 0, var(--desk) 62%); color: var(--fg); font: 15px/1.5 var(--font-ui); -webkit-font-smoothing: antialiased; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+h1, h2, h3 { margin: 0; line-height: 1.2; text-wrap: balance; }
+p { margin: 0; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.eyebrow { font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+
+.skip { position: absolute; left: 16px; top: -60px; z-index: 30; background: var(--win); color: var(--fg); padding: 10px 14px; border-radius: 8px; font-weight: 600; text-decoration: none; }
+.skip:focus { top: calc(12px + env(safe-area-inset-top, 0px)); }
+
+.stage { display: flex; gap: 24px; align-items: flex-start; padding-block: 24px 40px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); max-width: 1240px; margin: 0 auto; }
+.window { flex: 1 1 auto; min-width: 0; background: var(--win); border-radius: 10px; box-shadow: var(--shadow); overflow: hidden; }
+.titlebar { min-height: 40px; background: var(--win-3); border-bottom: 1px solid var(--line); display: flex; align-items: center; gap: 10px; padding: 0 14px; font-weight: 600; font-size: 13px; }
+.titlebar .dots { display: flex; gap: 6px; } .titlebar .dots span { width: 11px; height: 11px; border-radius: 50%; background: var(--line); }
+.titlebar .right { margin-left: auto; font-weight: 500; color: var(--muted); }
+.wbody { padding: 26px 28px 30px; display: flex; flex-direction: column; gap: 22px; min-width: 0; }
+.intro { display: flex; flex-direction: column; gap: 8px; }
+.intro h1 { font-size: 30px; font-weight: 700; letter-spacing: -.01em; }
+.intro p { color: var(--muted); max-width: 62ch; }
+
+.cases { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 22px; }
+.case { position: relative; padding-top: 18px; display: flex; }
+.case::before { content: ""; position: absolute; top: 0; left: 0; width: 42%; height: 22px; background: var(--manila-tab); border-radius: 10px 10px 0 0; }
+.folder { --muted: var(--folder-muted); position: relative; flex: 1; background: var(--manila); border-radius: 0 10px 10px 10px; padding: 22px 24px 24px; display: flex; flex-direction: column; gap: 12px; box-shadow: 0 2px 0 rgba(0,0,0,.08); }
+.folder h2 { font-size: 26px; font-weight: 700; }
+.folder .blurb { max-width: 60ch; }
+.design { align-self: flex-start; display: inline-flex; align-items: center; gap: 8px; font-family: var(--font-mono); font-size: 13px; font-weight: 600; letter-spacing: .04em; color: var(--stamp); border: 2px solid var(--stamp); border-radius: 4px; padding: 3px 10px; transform: rotate(-2deg); }
+.facts { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 14px; margin: 0; font-size: 14px; }
+.facts dt { color: var(--muted); font-weight: 600; }
+.facts dd { margin: 0; }
+.open { margin-top: auto; display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 18px; border-radius: 8px; background: var(--accent); color: var(--accent-ink); font-weight: 600; text-decoration: none; align-self: flex-start; }
+.open:hover { filter: brightness(1.07); }
+.open svg { width: 16px; height: 16px; flex: none; }
+
+.slot { border: 2px dashed var(--line); border-radius: 10px; padding: 22px 24px; display: flex; flex-direction: column; gap: 6px; color: var(--muted); justify-content: center; grid-column: 1 / -1; }
+.slot h2 { font-size: 18px; color: var(--fg); font-weight: 600; }
+
+.footnote { font-size: 13px; color: var(--muted); max-width: 72ch; }
+
+.side { flex: 0 0 290px; display: flex; flex-direction: column; gap: 18px; position: sticky; top: calc(24px + env(safe-area-inset-top, 0px)); }
+.notepad { background: var(--paper); color: var(--paper-ink); border-radius: 4px; box-shadow: 0 12px 30px rgba(0,0,0,.3); padding: 18px 22px 22px; transform: rotate(1deg); font-family: var(--font-hand); background-image: repeating-linear-gradient(var(--paper) 0, var(--paper) 29px, var(--paper-rule) 29px, var(--paper-rule) 30px); }
+.notepad h2 { font-size: 30px; line-height: 30px; margin-bottom: 4px; font-weight: 700; }
+.notepad ol { margin: 0; padding-left: 0; list-style: none; font-size: 23px; line-height: 30px; counter-reset: step; }
+.notepad li { display: flex; gap: 8px; counter-increment: step; }
+.notepad li::before { content: counter(step) "."; flex: none; font-weight: 700; }
+.levels { background: var(--win); color: var(--fg); border-radius: 10px; box-shadow: var(--shadow); padding: 16px 18px; display: flex; flex-direction: column; gap: 8px; }
+.levels ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; font-size: 14px; }
+.levels li b { font-weight: 600; }
+
+@media (max-width: 900px) {
+  .stage { flex-direction: column; align-items: stretch; }
+  .side { position: static; flex: none; flex-direction: row; flex-wrap: wrap; }
+  .side > * { flex: 1 1 260px; }
+}
+@media (max-width: 520px) {
+  .wbody { padding: 20px 18px 24px; }
+  .intro h1 { font-size: 26px; }
+  .folder { padding: 20px 18px 22px; }
+  .cases { grid-template-columns: minmax(0, 1fr); }
+  .titlebar .right { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { .notepad, .design { transform: none; } }
+</style>
+
+<a class="skip" href="#cases">Skip to the cases</a>
+<div class="stage">
+  <main class="window" aria-labelledby="page-title">
+    <div class="titlebar"><span class="dots" aria-hidden="true"><span></span><span></span><span></span></span><span>Case assignments · Epidemiology Program</span><span class="right mono">Index Case</span></div>
+    <div class="wbody">
+      <div class="intro">
+        <span class="eyebrow">Index Case · outbreak investigation</span>
+        <h1 id="page-title">Your case assignments</h1>
+        <p>Each case drops you into a county health department as the investigator on an outbreak. Work it from first call to final briefing on the department’s computer. Pick a case to open it.</p>
+      </div>
+
+      <!-- To add a case: copy one <li class="case"> block, change the text and link, and drop the matching "coming" slot. -->
+      <ul class="cases" id="cases" aria-label="Cases">
+        <li class="case">
+          <article class="folder" aria-labelledby="c1-title">
+            <span class="eyebrow">Case 01 · <span class="mono">BNQ-01</span></span>
+            <h2 id="c1-title">The Banquet</h2>
+            <span class="design">COHORT STUDY</span>
+            <p class="blurb">People are calling the county clinic sick after a youth league banquet. Everyone who came is on the guest list, so you can follow the whole group and compare who got sick with who didn’t.</p>
+            <dl class="facts">
+              <dt>You’ll practice</dt><dd>Case definitions, interviews, the epi curve, attack rates and risk ratios</dd>
+              <dt>Outbreak type</dt><dd>Foodborne illness</dd>
+            </dl>
+            <a class="open" href="banquet/">Open The Banquet<svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3H3v10h10v-3"/><path d="M9 3h4v4"/><path d="M13 3 7 9"/></svg></a>
+          </article>
+        </li>
+        <li class="case">
+          <article class="folder" aria-labelledby="c2-title">
+            <span class="eyebrow">Case 02 · <span class="mono">KPH-02</span></span>
+            <h2 id="c2-title">The Hotel</h2>
+            <span class="design">CASE-CONTROL STUDY</span>
+            <p class="blurb">A hospital has patients with Legionnaires’ disease who all stayed at the same hotel. Far too many guests stayed there to interview everyone, so you compare the sick guests with a sample of guests who stayed well.</p>
+            <dl class="facts">
+              <dt>You’ll practice</dt><dd>Case definitions, choosing controls, the epi curve, odds ratios and environmental sampling</dd>
+              <dt>Outbreak type</dt><dd>Pneumonia (Legionnaires’ disease)</dd>
+            </dl>
+            <a class="open" href="hotel/">Open The Hotel<svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3H3v10h10v-3"/><path d="M9 3h4v4"/><path d="M13 3 7 9"/></svg></a>
+          </article>
+        </li>
+        <li class="case">
+          <article class="folder" aria-labelledby="c3-title">
+            <span class="eyebrow">Case 03 · <span class="mono">HBM-03</span></span>
+            <h2 id="c3-title">Main Street</h2>
+            <span class="design">CASE-CONTROL STUDY</span>
+            <p class="blurb">A small-town clinic is seeing dozens of people with Salmonella, and nearly all of them ate out in the days before, at a lot of different restaurants. Something like it happened once already this month. You compare sick diners with diners who stayed well and work out what links them.</p>
+            <dl class="facts">
+              <dt>You’ll practice</dt><dd>Case definitions, choosing controls, the epi curve, odds ratios, confounding and judgment calls under pressure</dd>
+              <dt>Outbreak type</dt><dd>Foodborne illness (Salmonella)</dd>
+            </dl>
+            <a class="open" href="mainstreet/">Open Main Street<svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3H3v10h10v-3"/><path d="M9 3h4v4"/><path d="M13 3 7 9"/></svg></a>
+          </article>
+        </li>
+        <li class="slot">
+          <h2>More cases on the way</h2>
+          <p>New outbreaks will be filed here as they’re ready.</p>
+        </li>
+      </ul>
+
+      <p class="footnote" id="link-note" hidden></p>
+      <p class="footnote">Each case keeps your progress and first score at each level in that browser. If you play on a different device or clear your browser data, you start fresh. The people, places and numbers in every case are made up for teaching.</p>
+    </div>
+  </main>
+
+  <aside class="side" aria-label="How the cases work">
+    <section class="notepad" aria-labelledby="np-title">
+      <h2 id="np-title">How it works</h2>
+      <ol>
+        <li>Open a case</li>
+        <li id="step-level">Pick your level</li>
+        <li>Work the outbreak</li>
+        <li>Brief the health officer before the deadline</li>
+      </ol>
+    </section>
+    <section class="levels" aria-labelledby="lv-title">
+      <h2 id="lv-title" class="eyebrow">Levels in every case</h2>
+      <ul>
+        <li><b>Undergraduate:</b> formula cards and feedback after each step</li>
+        <li><b>MPH:</b> every trap, confidence intervals, stratified analysis</li>
+        <li><b>MHA:</b> the MPH analysis plus a budget request</li>
+        <li><b>Epidemiology major:</b> no hints, and you write the limitations</li>
+      </ul>
+    </section>
+  </aside>
+</div>
+<script>
+/* Carry an instructor's link settings (level, data, tries) from this page into each case. */
+(function () {
+  var q; try { q = new URLSearchParams(location.search); } catch (e) { return; }
+  var keep = new URLSearchParams(); ['level', 'data', 'tries'].forEach(function (k) { var v = q.get(k); if (v) keep.set(k, v.slice(0, 40)); });
+  var s = keep.toString(); if (!s) return;
+  document.querySelectorAll('a.open').forEach(function (a) { a.setAttribute('href', a.getAttribute('href').split('?')[0] + '?' + s); });
+  var names = { ug: 'Undergraduate', mph: 'MPH', mha: 'MHA', epi: 'Epidemiology major' };
+  var lv = names[(keep.get('level') || '').toLowerCase()];
+  var n = document.getElementById('link-note');
+  if (n && lv) { n.textContent = 'Your instructor set these cases to the ' + lv + ' level.'; n.hidden = false; }
+  var st = document.getElementById('step-level'); if (st && lv) st.textContent = 'Type your name and start at the ' + lv + ' level';
+})();
+</script>
