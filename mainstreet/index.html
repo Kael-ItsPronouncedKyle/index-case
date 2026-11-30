@@ -41,6 +41,9 @@
   --manila: #4A4126; --stamp: #F7AE9F; --folder-muted: #C3CDD6; --grid: #2C4152; --grid-2: #22323F; --graph: #141D25; color-scheme: dark; }
 * { box-sizing: border-box; }
 html, body { height: 100%; }
+/* --barh: the taskbar's real height, including the iPhone home-bar strip, so nothing hides under it. */
+:root { --barh: calc(56px + env(safe-area-inset-bottom, 0px)); }
+html { scroll-padding-bottom: calc(var(--barh) + 12px); }
 body { margin: 0; background: var(--desk); background-image: radial-gradient(circle at 70% 25%, var(--desk-2) 0, var(--desk) 62%); color: var(--fg); font: 15px/1.5 var(--font-ui); -webkit-font-smoothing: antialiased; }
 button, input, select, textarea { font: inherit; color: inherit; }
 button { cursor: pointer; }
@@ -51,7 +54,7 @@ button { cursor: pointer; }
 h1, h2, h3 { margin: 0; line-height: 1.2; text-wrap: balance; }
 
 .desk { min-height: 100%; display: flex; flex-direction: column; }
-.stage { flex: 1; display: flex; gap: 24px; align-items: flex-start; padding-block: 24px 90px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); max-width: 1440px; width: 100%; margin: 0 auto; }
+.stage { flex: 1; display: flex; gap: 24px; align-items: flex-start; padding-top: 24px; padding-bottom: calc(var(--barh) + 34px); padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); max-width: 1440px; width: 100%; margin: 0 auto; }
 .window { flex: 1 1 auto; min-width: 0; background: var(--win); border-radius: 10px; box-shadow: var(--shadow); overflow: hidden; display: flex; flex-direction: column; }
 .titlebar { min-height: 40px; background: var(--win-3); border-bottom: 1px solid var(--line); display: flex; align-items: center; gap: 10px; padding: 0 14px; font-weight: 600; font-size: 13px; }
 .titlebar .dots { display: flex; gap: 6px; } .titlebar .dots span { width: 11px; height: 11px; border-radius: 50%; background: var(--line); }
@@ -104,6 +107,7 @@ h1, h2, h3 { margin: 0; line-height: 1.2; text-wrap: balance; }
 .mread { padding: 24px 28px; display: flex; flex-direction: column; gap: 14px; min-width: 0; }
 .mread p { margin: 0; max-width: 64ch; }
 .who { display: flex; gap: 12px; align-items: center; }
+.mback { display: none; align-self: flex-start; min-height: 36px; align-items: center; font-size: 14px; color: var(--accent); }
 .av { width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 13px; color: #FFFFFF; flex: none; }
 
 /* forms */
@@ -201,9 +205,14 @@ table.lab { border-collapse: collapse; width: 100%; font-size: 14px; }
 
 @media (max-width: 900px) {
   .side { display: none; }
-  .stage { padding-block: 12px 84px; }
+  .stage { padding-top: 12px; padding-bottom: calc(var(--barh) + 28px); }
   .mail { grid-template-columns: minmax(0, 1fr); }
-  .mlist { border-right: 0; border-bottom: 1px solid var(--line-2); max-height: 240px; overflow-y: auto; }
+  /* Phones: the inbox is part of the page, not a small box that scrolls on its own, so every message and the bottom of the open one can be reached with ordinary page swipes. */
+  .mlist { border-right: 0; border-bottom: 1px solid var(--line-2); }
+  .mread { scroll-margin-top: 8px; }
+  .mback { display: inline-flex; }
+  /* While typing on a phone, the on-screen keyboard pushes the taskbar up over the field: hide it until the field loses focus. */
+  body:has(input[type=text]:focus, input[type=number]:focus, textarea:focus) .taskbar { display: none; }
   .call { grid-template-columns: minmax(0, 1fr); }
   .asks { border-left: 0; border-top: 1px solid var(--line-2); }
   .wbody { padding: 16px; }
@@ -1572,7 +1581,7 @@ function viewMail() {
   if (m.id === 'm7') extra += `<div class="row"><button class="btn primary" data-act="open" data-id="brief">Answer it in your briefing</button></div>`;
   if (m.push) extra += pushbackHTML();
   if (m.trap) extra += trapHTML(m);
-  return win('Mail · Epidemiology Program', `${unread()} unread`, `<div class="mail"><div class="mlist">${list}</div><article class="mread"><h1 style="font-size:22px">${esc(m.subj)}</h1><div class="who"><span class="av" style="background:${m.av}">${m.ini}</span><div><div style="font-weight:600">${esc(m.from)}</div><div class="small muted">to you · ${m.time}</div></div></div>${m.body.map(p => `<p>${esc(p)}</p>`).join('')}${extra}</article></div>`);
+  return win('Mail · Epidemiology Program', `${unread()} unread`, `<div class="mail"><div class="mlist" id="inbox">${list}</div><article class="mread"><a class="mback linkbtn" href="#inbox">↑ Back to the inbox (${ms.length})</a><h1 style="font-size:22px">${esc(m.subj)}</h1><div class="who"><span class="av" style="background:${m.av}">${m.ini}</span><div><div style="font-weight:600">${esc(m.from)}</div><div class="small muted">to you · ${m.time}</div></div></div>${m.body.map(p => `<p>${esc(p)}</p>`).join('')}${extra}</article></div>`);
 }
 function pushbackHTML() {
   const opts = [
@@ -2309,7 +2318,7 @@ document.addEventListener('click', e => {
   const el = e.target.closest('[data-act]'); if (!el) return;
   const a = el.dataset.act, id = el.dataset.id;
   if (a === 'open') { S.app = id; if (id === 'debrief') S.read.m9 = true; render(); $('win').scrollIntoView({ block: 'start' }); return; }
-  if (a === 'mail') { S.app = 'mail'; S.mailOpen = id; render(); return; }
+  if (a === 'mail') { S.app = 'mail'; S.mailOpen = id; render(); if (window.matchMedia && matchMedia('(max-width: 900px)').matches) { const r = document.querySelector('.mread'); if (r) r.scrollIntoView({ block: 'start' }); } return; }
   if (a === 'calc') { S.calcOpen = !S.calcOpen; render(); if (S.calcOpen) { const i = $('calcin'); if (i) i.focus(); } return; }
   if (a === 'theme') { const r = document.documentElement; const dark = r.dataset.theme ? r.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches; r.dataset.theme = dark ? 'light' : 'dark'; return; }
   if (a === 'lockdef') return lockDef();
