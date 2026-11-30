@@ -20,6 +20,11 @@ Outbreak investigation cases for epidemiology students. The live site is built f
 - `?data=class` gives everyone the standard dataset; `?data=<word>` gives everyone on that link one shared dataset.
   With no `data`, each student draws their own dataset when they start.
 - `?tries=<n>` limits finished runs at a level in one browser.
+- `?tips=off` starts the first-time tips switched off (students can switch them on). `?practice=off` hides the practice-case offer.
+
+## Practice case
+`practice/` is a five-minute, unscored office-potluck outbreak that walks through every app with hints (`src/practice/practice.js`).
+The start screen of each case offers it; `?back=<case>` sends the student back to that case when they finish.
 
 ## Results files
 One CSV layout for all cases (`src/shared/export.js`, COLUMNS). Columns are append-only.

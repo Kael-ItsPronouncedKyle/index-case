@@ -107,7 +107,6 @@ h1, h2, h3 { margin: 0; line-height: 1.2; text-wrap: balance; }
 .mread { padding: 24px 28px; display: flex; flex-direction: column; gap: 14px; min-width: 0; }
 .mread p { margin: 0; max-width: 64ch; }
 .who { display: flex; gap: 12px; align-items: center; }
-.mback { display: none; align-self: flex-start; min-height: 36px; align-items: center; font-size: 14px; color: var(--accent); }
 .av { width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 13px; color: #FFFFFF; flex: none; }
 
 /* forms */
@@ -209,8 +208,6 @@ table.lab { border-collapse: collapse; width: 100%; font-size: 14px; }
   .mail { grid-template-columns: minmax(0, 1fr); }
   /* Phones: the inbox is part of the page, not a small box that scrolls on its own, so every message and the bottom of the open one can be reached with ordinary page swipes. */
   .mlist { border-right: 0; border-bottom: 1px solid var(--line-2); }
-  .mread { scroll-margin-top: 8px; }
-  .mback { display: inline-flex; }
   /* While typing on a phone, the on-screen keyboard pushes the taskbar up over the field: hide it until the field loses focus. */
   body:has(input[type=text]:focus, input[type=number]:focus, textarea:focus) .taskbar { display: none; }
   .call { grid-template-columns: minmax(0, 1fr); }
@@ -254,6 +251,129 @@ table.lab { border-collapse: collapse; width: 100%; font-size: 14px; }
 <div class="calc" id="calc" hidden></div>
 <div class="toast" id="toast" role="status" hidden></div>
 <div class="sr-only" id="sr" aria-live="polite"></div>
+<style>
+/* Index Case: shared styles added Nov 30 (inbox, spreadsheet line list, tips, symptom rows, phone fixes).
+   build.sh puts this after each case's head, so these rules win over the older ones. */
+
+/* ---------- mail: tabs, tags, and the phone inbox ---------- */
+.mtabs { display: flex; gap: 6px; padding: 10px 12px; border-bottom: 1px solid var(--line-2); background: var(--win-2); flex-wrap: wrap; }
+.mtab { min-height: 34px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--win); color: var(--fg); font-size: 13px; }
+.mtab[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
+.mtags { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 4px; }
+.mtag { font-size: 11px; font-weight: 600; letter-spacing: .02em; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); background: var(--win); }
+.mtag.need { color: var(--fg); border-color: var(--warn); background: var(--warn-soft); }
+.mtag.done { color: var(--fg); border-color: var(--good); background: var(--good-soft); }
+.mitem .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); margin-right: 6px; vertical-align: middle; }
+.mempty { margin: 0; padding: 18px 14px; color: var(--muted); font-size: 14px; }
+.mback { display: none; align-self: flex-start; align-items: center; gap: 6px; min-height: 40px; padding: 0 14px 0 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--win); color: var(--fg); font-weight: 600; }
+.mread > .mtags { margin-top: -4px; }
+@media (max-width: 900px) {
+  .mail { min-height: 0; }
+  .mail.reading .mlist { display: none; }
+  .mail:not(.reading) .mread { display: none; }
+  .mback { display: inline-flex; }
+  .mitem { padding: 14px 16px; }
+}
+
+/* ---------- the spreadsheet line list ---------- */
+.sheet { display: flex; flex-direction: column; min-width: 0; }
+.fxbar { display: flex; align-items: center; gap: 8px; padding: 10px 12px 4px; background: var(--win-2); }
+.namebox { flex: none; min-width: 64px; max-width: 120px; padding: 0 8px; min-height: 36px; display: inline-flex; align-items: center; border: 1px solid var(--line); border-radius: 6px; background: var(--win); font-size: 13px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.fxlab { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; }
+.fxlab::before { content: "fx"; font-style: italic; font-weight: 600; color: var(--muted); margin-right: 6px; }
+.fxlab input { width: 100%; min-height: 36px; font-size: 14px; }
+.fxout { padding: 2px 12px 8px; background: var(--win-2); font-size: 14px; min-height: 26px; }
+.fxerr { color: var(--bad); }
+.fxhelp { padding: 0 12px 8px; background: var(--win-2); }
+.fxhelp summary { cursor: pointer; font-size: 13px; color: var(--muted); min-height: 32px; display: flex; align-items: center; }
+.fxhelp code, .kept code { font-family: var(--font-mono); font-size: 12px; background: var(--win); border: 1px solid var(--line-2); border-radius: 4px; padding: 0 4px; word-break: break-all; }
+.kept { padding: 8px 12px; background: var(--win-2); border-top: 1px solid var(--line-2); }
+.kept ul { margin: 4px 0 0; padding-left: 18px; display: grid; gap: 4px; font-size: 13px; }
+.shtools { align-items: center; min-height: 0; }
+.shtools:empty { display: none; }
+.shcheck { flex-direction: row !important; align-items: center; gap: 6px !important; min-height: 34px; font-size: 13px !important; color: var(--fg) !important; }
+.shchip { min-height: 30px; padding: 0 10px; border-radius: 999px; border: 1px solid var(--accent); background: var(--accent-soft); color: var(--fg); font-size: 13px; }
+.shmenu { margin: 10px 12px; padding: 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--win); display: grid; gap: 10px; box-shadow: var(--shadow); font-size: 14px; }
+.sheetwrap { max-height: 62vh; }
+table.ll th { padding: 0; vertical-align: bottom; }
+table.ll th::before { content: attr(data-col); display: block; font-family: var(--font-mono); font-size: 10px; font-weight: 500; color: var(--muted); text-align: center; padding-top: 3px; }
+.thw { display: flex; align-items: center; }
+.shh { border: 0; background: transparent; color: inherit; font: inherit; font-weight: 600; padding: 4px 4px 6px 8px; min-height: 30px; text-align: left; white-space: nowrap; cursor: pointer; }
+.shh::after { content: ""; display: inline-block; width: 0; margin-left: 4px; }
+th[aria-sort="ascending"] .shh::after { content: "▲"; font-size: 9px; width: auto; }
+th[aria-sort="descending"] .shh::after { content: "▼"; font-size: 9px; width: auto; }
+.shf { border: 0; background: transparent; width: 24px; min-height: 30px; padding: 0; color: var(--muted); cursor: pointer; flex: none; }
+.shf::before { content: "⏷"; font-size: 12px; }
+th.filtered .shf { color: var(--accent); }
+th.filtered .shf::before { content: "⏷"; font-weight: 700; }
+.shh:focus-visible, .shf:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+table.ll td { background: var(--win); }
+table.ll tr:nth-child(even) td { background: var(--win-2); }
+table.ll tr.new td { background: var(--warn-soft); }
+table.ll .fz { position: sticky; z-index: 1; overflow: hidden; text-overflow: ellipsis; }
+table.ll th.fz { z-index: 3; }
+table.ll td.fz { box-shadow: inset -1px 0 0 var(--line-2); }
+table.ll tr.sel td { background: var(--accent-soft); }
+table.ll td.cur { outline: 2px solid var(--accent); outline-offset: -2px; }
+table.ll tbody tr { cursor: pointer; }
+.shstatus { display: flex; flex-wrap: wrap; gap: 4px 16px; padding: 8px 12px; border-top: 1px solid var(--line-2); background: var(--win-3); }
+.shstatus .count { margin-left: 0; font-size: 13px; }
+@media (max-width: 900px) {
+  .sheetwrap { max-height: max(320px, calc(100dvh - var(--barh) - 150px)); }
+  .fxbar { flex-wrap: wrap; }
+  .namebox { min-width: 52px; }
+}
+
+/* ---------- tips and the practice offer ---------- */
+.tip { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: flex-end; justify-content: space-between; margin: 12px 14px 0; padding: 12px 14px; border-radius: 10px; border: 1px solid var(--accent); background: var(--accent-soft); color: var(--fg); }
+.tip > div:first-child { flex: 1 1 280px; }
+.tip p { margin: 4px 0 0; font-size: 14px; max-width: 70ch; }
+.tip:focus { outline: none; } .tip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.tourstart { max-width: 760px; display: grid; gap: 10px; }
+.note.practice { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
+.note.practice .btn { margin-left: auto; }
+.tipswitch { display: flex; align-items: center; gap: 8px; font-size: 14px; min-height: 40px; }
+
+/* ---------- case definition: one row per sign ---------- */
+.defrows { display: grid; gap: 6px; }
+.defrow { display: grid; grid-template-columns: minmax(140px, 1fr) auto; gap: 6px 12px; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--line-2); }
+.defname { font-weight: 500; }
+.segs { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.seg { position: relative; display: inline-flex; align-items: center; min-height: 38px; padding: 0 12px; font-size: 13px; cursor: pointer; border-left: 1px solid var(--line); background: var(--win); }
+.seg:first-child { border-left: 0; }
+.seg input { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; }
+.seg.on, .seg:has(input:checked) { background: var(--accent); color: var(--accent-ink); font-weight: 600; }
+.seg:has(input:focus-visible) { outline: 3px solid var(--accent); outline-offset: -3px; box-shadow: inset 0 0 0 5px var(--win); }
+.seg:has(input:disabled) { cursor: not-allowed; opacity: .75; }
+@media (max-width: 560px) { .defrow { grid-template-columns: 1fr; } .segs { width: 100%; } .seg { flex: 1 1 0; justify-content: center; padding: 0 6px; text-align: center; } }
+
+/* ---------- to-do list: tap a step to open its app ---------- */
+.npgo { background: none; border: 0; padding: 0; margin: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+.mn-go { margin-top: 8px; }
+
+/* ---------- phones: stacked lab tables, attack-rate rows, review scores, notes ---------- */
+@media (max-width: 640px) {
+  table.lab.stack thead { display: none; }
+  table.lab.stack, table.lab.stack tbody { display: block; }
+  table.lab.stack tr { display: block; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; margin-bottom: 8px; background: var(--win); }
+  table.lab.stack td { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 3px 0; border: 0; text-align: right; background: none; }
+  table.lab.stack td > .v { min-width: 0; }
+  table.lab.stack td::before { content: attr(data-label); flex: none; text-align: left; color: var(--muted); font-size: 13px; font-family: var(--font-ui); font-weight: 500; }
+  .skill { grid-template-columns: minmax(0, 1fr) 56px; grid-template-areas: "n s" "b b"; padding: 6px 0; }
+  .skill > :first-child { grid-area: n; } .skill .bar { grid-area: b; } .skill > :last-child { grid-area: s; text-align: right; }
+}
+details.arcard { padding: 0; }
+details.arcard > summary { list-style: none; display: flex; justify-content: space-between; gap: 10px; align-items: center; min-height: 46px; padding: 10px 12px; cursor: pointer; }
+details.arcard > summary::-webkit-details-marker { display: none; }
+details.arcard > summary::after { content: "Show"; font-size: 12px; color: var(--muted); }
+details.arcard[open] > summary::after { content: "Hide"; }
+details.arcard > summary .mono { margin-left: auto; }
+details.arcard > .arl { padding: 0 12px 8px; }
+.toast { top: auto; bottom: calc(var(--barh) + 14px); }
+
+/* Hand-check inputs: no tall blank gap under them, and they wrap on phones. */
+.food .mrow { flex: none; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); }
+</style>
 <script>
 /* Index Case engine: dataset construction + epidemiologic statistics.
    Pure functions, no DOM. Loaded in the browser and in Node tests. */
@@ -843,6 +963,8 @@ IC.Export = { FORMAT, COLUMNS, TRAPS, csv, cell, panelHTML, yn, minutesBetween, 
      data=<word>            everyone with this link gets the same dataset, chosen by the word
      (no data=)             each student gets a dataset of their own, drawn when they start
      tries=<n>              finished runs allowed at a level in this browser (1 to 20)
+     tips=off               first-time tips start switched off (students can turn them on)
+     practice=off           no offer of the practice case on the start screen
    A link with none of these works exactly as before, except that each student now gets their own dataset.
    Also here: the scoring rubric students see on the start screen. */
 (function (IC) {
@@ -857,6 +979,8 @@ const rawData = (q.get('data') || '').trim().slice(0, 40);
 const data = rawData ? (rawData.toLowerCase() === 'class' ? 'class' : rawData.replace(/[^\w-]/g, '').slice(0, 40) || null) : null;
 const triesN = parseInt(q.get('tries'), 10);
 const tries = isFinite(triesN) && triesN >= 1 && triesN <= 20 ? triesN : null;
+// tips=off starts the first-time tips switched off; practice=off hides the practice-case offer (see tour.js).
+const tipsOff = (q.get('tips') || '').toLowerCase() === 'off', practiceOff = (q.get('practice') || '').toLowerCase() === 'off';
 
 function randomWord() {
   try { const b = new Uint32Array(1); crypto.getRandomValues(b); return b[0].toString(36).slice(0, 6).padStart(6, '0'); }
@@ -875,6 +999,8 @@ function query() {
   if (level) p.set('level', level);
   if (data) p.set('data', data);
   if (tries) p.set('tries', String(tries));
+  if (tipsOff) p.set('tips', 'off');
+  if (practiceOff) p.set('practice', 'off');
   const s = p.toString(); return s ? '?' + s : '';
 }
 function triesLeft(done) { return tries ? Math.max(0, tries - (done || 0)) : Infinity; }
@@ -994,12 +1120,14 @@ function mobile(side) {
   const q = sel => side.querySelector(sel);
   const big = q('.clockcard .big'), due = q('.clockcard .muted'), late = q('.clockcard .late');
   const items = [...side.querySelectorAll('.notepad li')];
-  const now = items.find(li => li.classList.contains('now')); const done = items.filter(li => li.classList.contains('done')).length;
+  const now = items.find(li => li.classList.contains('now')); const go = now && now.dataset.app; const done = items.filter(li => li.classList.contains('done')).length;
   const pad = q('.notepad'), who = q('.wholine'), rs = q('[data-act="restart"]');
   const rsHTML = rs ? (() => { const c = rs.cloneNode(true); c.removeAttribute('style'); return c.outerHTML; })() : '';
   const prev = mn.querySelector('details'); const open = prev ? prev.open : false;
-  mn.innerHTML = `<div class="mn-top"><span class="eyebrow">Case clock</span><span class="mono mn-time">${big ? esc(big.textContent) : ''}</span><span class="small">${due ? esc(due.textContent) : ''}</span>${late ? `<span class="small mn-late">${esc(late.textContent)}</span>` : ''}</div>`
-    + (items.length ? `<details class="mn-list"${open ? ' open' : ''}><summary><span>Next: <b>${now ? esc(now.textContent) : 'everything on your list is done'}</b></span><span class="muted small">${done} of ${items.length} done</span></summary><div class="mn-body">${pad ? pad.outerHTML : ''}${who ? who.outerHTML : ''}${rsHTML}</div></details>` : (who ? who.outerHTML : ''));
+  const lab = q('.clockcard .eyebrow');
+  mn.innerHTML = `<div class="mn-top"><span class="eyebrow">${lab ? esc(lab.textContent) : 'Case clock'}</span><span class="mono mn-time">${big ? esc(big.textContent) : ''}</span><span class="small">${due ? esc(due.textContent) : ''}</span>${late ? `<span class="small mn-late">${esc(late.textContent)}</span>` : ''}</div>`
+    + (items.length ? `<details class="mn-list"${open ? ' open' : ''}><summary><span>Next: <b>${now ? esc(now.textContent) : 'everything on your list is done'}</b></span><span class="muted small">${done} of ${items.length} done</span></summary><div class="mn-body">${pad ? pad.outerHTML : ''}${who ? who.outerHTML : ''}${rsHTML}</div></details>`
+    + (go ? `<button class="btn sm primary mn-go" data-act="open" data-id="${esc(go)}">Go to the next step</button>` : '') : (who ? who.outerHTML : ''));
 }
 IC.Who = { slug, current, runKey, attemptsKey, saved, fieldHTML, take, clear, lineHTML, mobile };
 })(typeof IC !== 'undefined' ? IC : (window.IC = window.IC || {}));
@@ -1070,6 +1198,399 @@ document.addEventListener('click', e => {
 });
 
 IC.Pilot = { track, cols, surveyHTML };
+})(typeof IC !== 'undefined' ? IC : (window.IC = window.IC || {}));
+
+/* Index Case: the Mail app's inbox, shared by every case. Load after export.js.
+   On a laptop the inbox and the open message sit side by side. On a phone the inbox fills the window;
+   tapping a message opens it on its own, and "Inbox" goes back. Tags show what still needs a reply,
+   what you've answered and what carries a file; tabs narrow the list to Needs reply or Unread.
+   IC.Mailbox.html({ ms, S, extra, esc }) where ms is the case's message list (newest first),
+   S the case state (read, mailOpen, mailView, mailTab) and extra(m) the case's buttons or reply form
+   for one message. A message "needs a reply" while its extra() still holds a Send reply button. */
+(function (IC) {
+'use strict';
+function phone() { try { return !!(window.matchMedia && matchMedia('(max-width: 900px)').matches); } catch (e) { return false; } }
+const needs = h => /data-act="(trap|push)"/.test(h);
+function html(o) {
+  const { ms, S, extra, esc } = o;
+  if (!ms.find(m => m.id === S.mailOpen)) S.mailOpen = ms[0].id;
+  const tab = S.mailTab || 'all'; const reading = S.mailView === 'read';
+  const m = ms.find(x => x.id === S.mailOpen);
+  if (!phone() || reading) S.read[m.id] = true;
+  const ex = {}; ms.forEach(x => { ex[x.id] = extra(x); });
+  const nNeed = ms.filter(x => needs(ex[x.id])).length, nUnread = ms.filter(x => !S.read[x.id]).length;
+  const list = ms.filter(x => tab === 'need' ? needs(ex[x.id]) : tab === 'unread' ? !S.read[x.id] : true);
+  const tags = x => {
+    const t = [];
+    if (needs(ex[x.id])) t.push('<span class="mtag need">Needs reply</span>');
+    else if (x.trap || x.push) t.push('<span class="mtag done">Replied</span>');
+    if (x.attach) t.push('<span class="mtag file"><span aria-hidden="true">📎</span> File</span>');
+    return t.length ? `<span class="mtags">${t.join('')}</span>` : '';
+  };
+  const items = list.map(x => `<button class="mitem ${S.read[x.id] ? '' : 'unread'}" data-act="mail" data-id="${x.id}" ${x.id === m.id ? 'aria-current="true"' : ''}><span class="from"><b>${S.read[x.id] ? '' : '<span class="dot" aria-hidden="true"></span>'}${esc(x.from)}</b><span class="small muted">${x.time}</span></span><span class="subj">${esc(x.subj)}</span><span class="prev">${esc(x.body[x.body.length - 1])}</span>${tags(x)}<span class="sr-only">${S.read[x.id] ? '' : 'Unread.'}</span></button>`).join('')
+    || `<p class="mempty">${tab === 'need' ? 'Nothing needs a reply right now.' : 'You’ve opened every message.'}</p>`;
+  const tabBtn = (v, label, n) => `<button class="mtab" data-act="mailtab" data-v="${v}" aria-pressed="${tab === v}">${label}${n != null ? ` <span class="mono">${n}</span>` : ''}</button>`;
+  const tabs = `<div class="mtabs" role="group" aria-label="Show">${tabBtn('all', 'All', ms.length)}${tabBtn('need', 'Needs reply', nNeed)}${tabBtn('unread', 'Unread', nUnread)}</div>`;
+  const reader = `<article class="mread"><button class="mback" data-act="inbox"><span aria-hidden="true">←</span> Inbox</button><h1 style="font-size:22px">${esc(m.subj)}</h1><div class="who"><span class="av" style="background:${m.av}">${m.ini}</span><div><div style="font-weight:600">${esc(m.from)}</div><div class="small muted">to you · ${m.time}</div></div></div>${tags(m)}${m.body.map(p => `<p>${esc(p)}</p>`).join('')}${ex[m.id]}</article>`;
+  return { right: `${nUnread} unread`, body: `<div class="mail${reading ? ' reading' : ''}"><div class="mlist" id="inbox">${tabs}${items}</div>${reader}</div>` };
+}
+IC.Mailbox = { html, phone, needs };
+})(typeof IC !== 'undefined' ? IC : (window.IC = window.IC || {}));
+
+/* Index Case: the line list as a small spreadsheet. Load after export.js.
+   A case gives the columns and the people; this draws a grid that works like a spreadsheet:
+   the header row and the first columns stay put while you scroll, a tap on a column name sorts it,
+   the funnel next to it filters it, a tap on a row highlights it, the bar under the grid counts
+   what is showing (and, for a number column you pick, gives Count, Average, Min, Max and Sum the way
+   a spreadsheet's status bar does), and the formula bar takes spreadsheet formulas such as
+   =COUNTIFS(K:K,"Y",N:N,"Y") over every row of the list.
+   Nothing here is scored. The case's own tables, curve and answers do not change.
+
+   IC.Sheet.html(cfg) returns the grid. cfg: {
+     cols: [{ key, label, title?, cell: p => text, sort?: p => value, cls?: p => class, freeze?: width in px }],
+     rows: people (every row in the list, before the sheet's own filters),
+     st:   an object kept in the case's saved state (the sheet keeps its settings in st.sheet),
+     rowCls?: p => class, rowId: p => id, rowName?: p => short name for the status bar,
+     tools?: extra HTML for the tool row (a checkbox that adds a column, say), legend?: HTML under the grid }
+   IC.Sheet.bind(getSt, rerender, save) wires the taps once per page. */
+(function (IC) {
+'use strict';
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+function letter(i) { let s = ''; i += 1; while (i > 0) { const m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = Math.floor((i - 1) / 26); } return s; }
+function sh(st) { st.sheet = st.sheet || {}; const s = st.sheet; s.f = s.f || {}; s.kept = s.kept || []; if (s.fx == null) s.fx = ''; return s; }
+const txt = (c, p) => { const v = c.cell(p); return v == null ? '' : String(v); };
+const BLANK = '∅';
+const isNum = v => /^-?\d+(\.\d+)?$/.test(String(v).trim());
+function cmpVal(c, p) { if (c.sort) return c.sort(p); const t = txt(c, p); return isNum(t) ? Number(t) : t.toLowerCase(); }
+function cmp(a, b) {
+  const an = a === '' || a == null, bn = b === '' || b == null;
+  if (an && bn) return 0; if (an) return 1; if (bn) return -1;
+  if (typeof a === 'number' && typeof b === 'number') return a - b;
+  return String(a).localeCompare(String(b), undefined, { numeric: true });
+}
+
+/* ---------- formulas ---------- */
+const FN_HELP = [
+  ['COUNTIF', 'COUNTIF(range, "Y")', 'rows where the range matches'],
+  ['COUNTIFS', 'COUNTIFS(range1, "Y", range2, "N")', 'rows where every pair matches'],
+  ['AVERAGEIF', 'AVERAGEIF(range, "Y", numbers)', 'average of the numbers in the rows that match'],
+  ['SUM', 'SUM(range)', 'adds a number column'],
+  ['AVERAGE', 'AVERAGE(range)', 'mean of a number column'],
+  ['MEDIAN', 'MEDIAN(range)', 'middle value of a number column'],
+  ['COUNTA', 'COUNTA(range)', 'cells that aren’t blank'],
+  ['ROUND', 'ROUND(number, digits)', 'rounds a result']
+];
+// A column reference: B, B:B, B2:B120 (rows are ignored: a range is the whole column), or a column name.
+function findCol(cols, ref) {
+  let r = String(ref).trim().replace(/\$/g, '');
+  let m = r.match(/^([A-Za-z]{1,2})\d*(?::([A-Za-z]{1,2})\d*)?$/);
+  if (m) {
+    const L = m[1].toUpperCase();
+    const i = cols.findIndex((c, j) => letter(j) === L);
+    if (i >= 0 && (!m[2] || m[2].toUpperCase() === L)) return i;
+  }
+  const norm = s => String(s).toLowerCase().replace(/[^a-z0-9]/g, '');
+  const n = norm(r.replace(/^\[|\]$/g, ''));
+  return cols.findIndex(c => norm(c.label) === n || norm(c.key) === n || (c.title && norm(c.title) === n));
+}
+function crit(c) {
+  const s = String(c == null ? '' : c).trim();
+  const m = s.match(/^(<>|>=|<=|=|>|<)?(.*)$/); const op = m[1] || '='; const raw = m[2].trim();
+  const num = isNum(raw) ? Number(raw) : null;
+  return v => {
+    const t = String(v == null ? '' : v).trim();
+    if (num != null && op !== '=' && op !== '<>') { if (!isNum(t)) return false; const x = Number(t); return op === '>' ? x > num : op === '<' ? x < num : op === '>=' ? x >= num : x <= num; }
+    const eq = num != null && isNum(t) ? Number(t) === num : t.toLowerCase() === raw.toLowerCase();
+    return op === '<>' ? !eq : eq;
+  };
+}
+function nums(vals) { return vals.filter(isNum).map(Number); }
+function evaluate(src, cols, rows) {
+  let s = String(src || '').trim(); if (!s) return { empty: true };
+  if (s[0] === '=') s = s.slice(1);
+  const toks = []; const re = /\s*(?:("(?:[^"]|"")*")|(\d+(?:\.\d+)?)|([A-Za-z_][A-Za-z0-9_$]*(?::[A-Za-z]{1,2}\d*)?(?:\$?\d+(?::\$?[A-Za-z]{1,2}\$?\d+)?)?|\[[^\]]+\])|(<>|>=|<=|[-+*/^(),:%<>=&]))/y;
+  let m; let pos = 0;
+  while (pos < s.length) {
+    re.lastIndex = pos; m = re.exec(s);
+    if (!m || m.index !== pos) { if (/^\s+$/.test(s.slice(pos))) break; return { err: 'I can’t read “' + s.slice(pos, pos + 12) + '”.' }; }
+    if (m[1] !== undefined) toks.push({ t: 'str', v: m[1].slice(1, -1).replace(/""/g, '"') });
+    else if (m[2] !== undefined) toks.push({ t: 'num', v: Number(m[2]) });
+    else if (m[3] !== undefined) toks.push({ t: 'id', v: m[3] });
+    else if (m[4] !== undefined) toks.push({ t: 'op', v: m[4] });
+    pos = re.lastIndex;
+  }
+  let i = 0; const peek = () => toks[i], next = () => toks[i++];
+  const col = ref => { const j = findCol(cols, ref); if (j < 0) throw new Error('There’s no column “' + ref + '”. Use a letter from the grid, like ' + letter(0) + ', or a column name.'); return { range: true, i: j, vals: rows.map(p => txt(cols[j], p)) }; };
+  const val = x => { if (x && x.range) throw new Error('Use a function on a whole column, like SUM(' + letter(x.i) + ').'); return x; };
+  const n = x => { x = val(x); if (typeof x === 'number') return x; if (isNum(x)) return Number(x); throw new Error('“' + x + '” isn’t a number.'); };
+  function expr() { let v = term(); while (peek() && peek().t === 'op' && (peek().v === '+' || peek().v === '-')) { const o = next().v; const r = term(); v = o === '+' ? n(v) + n(r) : n(v) - n(r); } return v; }
+  function term() { let v = unary(); while (peek() && peek().t === 'op' && (peek().v === '*' || peek().v === '/')) { const o = next().v; const r = unary(); if (o === '/' && n(r) === 0) throw new Error('That divides by zero.'); v = o === '*' ? n(v) * n(r) : n(v) / n(r); } return v; }
+  function unary() { if (peek() && peek().t === 'op' && peek().v === '-') { next(); return -n(unary()); } return power(); }
+  function power() { let b = atom(); if (peek() && peek().t === 'op' && peek().v === '^') { next(); return Math.pow(n(b), n(unary())); } if (peek() && peek().t === 'op' && peek().v === '%') { next(); return n(b) / 100; } return b; }
+  function args() { const a = []; if (peek() && peek().t === 'op' && peek().v === ')') { next(); return a; } for (;;) { a.push(expr()); const t = next(); if (!t) throw new Error('A bracket is missing.'); if (t.v === ')') return a; if (t.v !== ',') throw new Error('Separate the parts with commas.'); } }
+  function atom() {
+    const t = next(); if (!t) throw new Error('The formula ends too soon.');
+    if (t.t === 'num' || t.t === 'str') return t.v;
+    if (t.t === 'op' && t.v === '(') { const v = expr(); const c = next(); if (!c || c.v !== ')') throw new Error('A bracket is missing.'); return v; }
+    if (t.t === 'id') {
+      if (peek() && peek().t === 'op' && peek().v === '(') { next(); return call(t.v.toUpperCase(), args()); }
+      return col(t.v);
+    }
+    throw new Error('Something is out of place near “' + t.v + '”.');
+  }
+  const R = (a, k) => { if (!a || !a.range) throw new Error('Part ' + k + ' should be a column, like ' + letter(0) + ' or ' + letter(0) + ':' + letter(0) + '.'); return a.vals; };
+  function call(f, a) {
+    const need = k => { if (a.length < k) throw new Error(f + ' needs more parts. Try ' + ((FN_HELP.find(x => x[0] === f) || [])[1] || f + '(…)') + '.'); };
+    const list = () => a.flatMap(x => x && x.range ? nums(x.vals) : [n(x)]);
+    switch (f) {
+      case 'SUM': return list().reduce((s, x) => s + x, 0);
+      case 'AVERAGE': { const l = list(); if (!l.length) throw new Error('There are no numbers to average.'); return l.reduce((s, x) => s + x, 0) / l.length; }
+      case 'MEDIAN': { const l = list().sort((x, y) => x - y); if (!l.length) throw new Error('There are no numbers.'); const h = Math.floor(l.length / 2); return l.length % 2 ? l[h] : (l[h - 1] + l[h]) / 2; }
+      case 'MIN': { const l = list(); return l.length ? Math.min(...l) : 0; }
+      case 'MAX': { const l = list(); return l.length ? Math.max(...l) : 0; }
+      case 'COUNT': return a.reduce((s, x) => s + (x && x.range ? nums(x.vals).length : isNum(x) ? 1 : 0), 0);
+      case 'COUNTA': return a.reduce((s, x) => s + (x && x.range ? x.vals.filter(v => String(v).trim() !== '' && v !== '—').length : 1), 0);
+      case 'COUNTBLANK': need(1); return R(a[0], 1).filter(v => String(v).trim() === '' || v === '—').length;
+      case 'COUNTIF': { need(2); const c = crit(val(a[1])); return R(a[0], 1).filter(c).length; }
+      case 'COUNTIFS': {
+        need(2); if (a.length % 2) throw new Error('COUNTIFS takes pairs: a column, then what to match.');
+        const pairs = []; for (let k = 0; k < a.length; k += 2) pairs.push([R(a[k], k + 1), crit(val(a[k + 1]))]);
+        let c = 0; for (let r = 0; r < rows.length; r++) if (pairs.every(([v, fn]) => fn(v[r]))) c++; return c;
+      }
+      case 'SUMIF': case 'AVERAGEIF': {
+        need(2); const v = R(a[0], 1); const c = crit(val(a[1])); const tgt = a[2] ? R(a[2], 3) : v;
+        const got = []; v.forEach((x, r) => { if (c(x) && isNum(tgt[r])) got.push(Number(tgt[r])); });
+        if (f === 'SUMIF') return got.reduce((s, x) => s + x, 0);
+        if (!got.length) throw new Error('No rows match, so there’s nothing to average.'); return got.reduce((s, x) => s + x, 0) / got.length;
+      }
+      case 'AVERAGEIFS': case 'SUMIFS': {
+        need(3); if ((a.length - 1) % 2) throw new Error(f + ' takes the numbers first, then pairs: a column and what to match.');
+        const tgt = R(a[0], 1); const pairs = []; for (let k = 1; k < a.length; k += 2) pairs.push([R(a[k], k + 1), crit(val(a[k + 1]))]);
+        const got = []; for (let r = 0; r < rows.length; r++) if (pairs.every(([v, fn]) => fn(v[r])) && isNum(tgt[r])) got.push(Number(tgt[r]));
+        if (f === 'SUMIFS') return got.reduce((s, x) => s + x, 0);
+        if (!got.length) throw new Error('No rows match, so there’s nothing to average.'); return got.reduce((s, x) => s + x, 0) / got.length;
+      }
+      case 'ROUND': { need(1); const d = a[1] == null ? 0 : n(a[1]); const p = Math.pow(10, d); return Math.round(n(a[0]) * p) / p; }
+      case 'ABS': need(1); return Math.abs(n(a[0]));
+      case 'SQRT': need(1); return Math.sqrt(n(a[0]));
+      case 'LN': need(1); return Math.log(n(a[0]));
+      case 'EXP': need(1); return Math.exp(n(a[0]));
+      case 'ROWS': return rows.length;
+      default: throw new Error(f + ' isn’t one of the functions here. Try COUNTIF, COUNTIFS, SUM, AVERAGE or MEDIAN.');
+    }
+  }
+  try {
+    const v = expr(); if (i < toks.length) throw new Error('Something is out of place near “' + toks[i].v + '”.');
+    const out = val(v);
+    if (typeof out === 'number') { if (!isFinite(out)) return { err: 'The answer isn’t a number.' }; return { value: Math.round(out * 10000) / 10000 }; }
+    return { value: out };
+  } catch (e) { return { err: e.message || 'I can’t read that formula.' }; }
+}
+function show(r) { return r.empty ? '' : r.err ? r.err : String(r.value); }
+
+/* ---------- the grid ---------- */
+function shown(cfg) {
+  const s = sh(cfg.st); const cols = cfg.cols;
+  let rows = cfg.rows.filter(p => Object.entries(s.f).every(([k, v]) => { const c = cols.find(x => x.key === k); return !c || v === '' || v == null || (v === BLANK ? txt(c, p).trim() === '' : txt(c, p) === v); }));
+  if (s.sort && cols.find(c => c.key === s.sort.k)) { const c = cols.find(x => x.key === s.sort.k); const d = s.sort.d || 1; rows = rows.map((p, i) => [p, i]).sort((A, B) => (cmp(cmpVal(c, A[0]), cmpVal(c, B[0])) * d) || A[1] - B[1]).map(x => x[0]); }
+  return rows;
+}
+function html(cfg) {
+  const s = sh(cfg.st); const cols = cfg.cols; const rows = shown(cfg);
+  // Filters that point at a column the list no longer shows are dropped.
+  Object.keys(s.f).forEach(k => { if (!cols.find(c => c.key === k)) delete s.f[k]; });
+  let left = 0;
+  const fz = cols.map(c => { if (!c.freeze) return null; const l = left; left += c.freeze; return l; });
+  const head = cols.map((c, j) => {
+    const sorted = s.sort && s.sort.k === c.key; const filt = s.f[c.key] != null && s.f[c.key] !== '';
+    const st = fz[j] != null ? ` style="left:${fz[j]}px;min-width:${c.freeze}px;max-width:${c.freeze}px"` : '';
+    return `<th data-col="${letter(j)}" class="${fz[j] != null ? 'fz' : ''}${filt ? ' filtered' : ''}"${st} ${sorted ? `aria-sort="${s.sort.d > 0 ? 'ascending' : 'descending'}"` : ''}${c.title ? ` title="${esc(c.title)}"` : ''}><span class="thw"><button class="shh" data-sh="sort" data-k="${esc(c.key)}">${esc(c.label)}</button><button class="shf" data-sh="menu" data-k="${esc(c.key)}" aria-label="Filter ${esc(c.title || c.label)}${filt ? ' (filtered)' : ''}" aria-expanded="${s.menu === c.key}"></button></span></th>`;
+  }).join('');
+  const body = rows.map(p => {
+    const id = cfg.rowId(p); const sel = s.sel != null && String(s.sel) === String(id);
+    return `<tr class="${cfg.rowCls ? cfg.rowCls(p) : ''}${sel ? ' sel' : ''}" data-sh="row" data-r="${esc(id)}">${cols.map((c, j) => {
+      const st = fz[j] != null ? ` style="left:${fz[j]}px;min-width:${c.freeze}px;max-width:${c.freeze}px"` : '';
+      const cl = [c.cls ? c.cls(p) : '', fz[j] != null ? 'fz' : '', sel && s.cell === c.key ? 'cur' : ''].filter(Boolean).join(' ');
+      return `<td${cl ? ` class="${cl}"` : ''}${st} data-k="${esc(c.key)}">${esc(txt(c, p))}</td>`;
+    }).join('')}</tr>`;
+  }).join('');
+  // The filter menu for one column.
+  let menu = '';
+  if (s.menu) {
+    const c = cols.find(x => x.key === s.menu);
+    if (c) {
+      const all = [...new Set(cfg.rows.map(p => txt(c, p).trim()))];
+      const vals = all.filter(v => v !== '').sort((a, b) => cmp(isNum(a) ? Number(a) : a, isNum(b) ? Number(b) : b)).concat(all.includes('') ? [BLANK] : []);
+      const cur = s.f[c.key];
+      menu = `<div class="shmenu" role="group" aria-label="Filter ${esc(c.title || c.label)}"><b>Show rows where ${esc(c.title || c.label)} (column ${letter(cols.indexOf(c))}) is</b>
+        ${vals.length <= 14 ? `<div class="row" style="gap:6px">${['', ...vals].map(v => `<button class="btn sm${(cur == null ? '' : cur) === v ? ' primary' : ''}" data-sh="pick" data-k="${esc(c.key)}" data-v="${esc(v)}" aria-pressed="${(cur == null ? '' : cur) === v}">${v === '' ? 'Anything' : v === BLANK ? '(blank)' : esc(v)}</button>`).join('')}</div>` : `<p class="small muted" style="margin:0">This column has ${vals.length} different values, too many to filter. Tap its name to sort it instead.</p>`}
+        <div class="row"><button class="btn sm" data-sh="menu" data-k="">Close</button></div></div>`;
+    } else s.menu = null;
+  }
+  // The status bar: what's showing, and the numbers for the column of the highlighted cell.
+  const active = Object.entries(s.f).filter(([, v]) => v != null && v !== '');
+  const chips = active.map(([k, v]) => { const c = cols.find(x => x.key === k); return `<button class="shchip" data-sh="pick" data-k="${esc(k)}" data-v="" aria-label="Remove the filter ${esc(c ? c.label : k)} = ${esc(v === BLANK ? 'blank' : v)}">${esc(c ? c.label : k)} = ${esc(v === BLANK ? '(blank)' : v)} <span aria-hidden="true">✕</span></button>`; }).join('');
+  let stat = '';
+  const sc = s.cell && cols.find(c => c.key === s.cell);
+  if (sc) {
+    const v = nums(rows.map(p => txt(sc, p)));
+    stat = v.length ? `<span><b>${esc(sc.label)}</b> in the rows showing: Count ${v.length} · Average ${(v.reduce((a, b) => a + b, 0) / v.length).toFixed(2)} · Min ${Math.min(...v)} · Max ${Math.max(...v)} · Sum ${v.reduce((a, b) => a + b, 0)}</span>` : `<span><b>${esc(sc.label)}</b> in the rows showing: Count ${rows.filter(p => txt(sc, p).trim() !== '' && txt(sc, p) !== '—').length} filled</span>`;
+  }
+  const selP = s.sel != null ? cfg.rows.find(p => String(cfg.rowId(p)) === String(s.sel)) : null;
+  const ref = selP && sc ? `${letter(cols.indexOf(sc))} · #${esc(cfg.rowId(selP))}` : sc ? letter(cols.indexOf(sc)) : 'fx';
+  const res = evaluate(s.fx, cols, cfg.rows);
+  const ex = (() => { const ci = cols.findIndex(c => /^case$/i.test(c.label)); const yi = cols.findIndex((c, j) => j > ci && c.yn); return ci >= 0 && yi >= 0 ? `=COUNTIFS(${letter(ci)}:${letter(ci)},"Y",${letter(yi)}:${letter(yi)},"Y")` : ci >= 0 ? `=COUNTIF(${letter(ci)}:${letter(ci)},"Y")` : '=COUNTA(A:A)'; })();
+  const kept = s.kept.map((k, i) => { const r = evaluate(k, cols, cfg.rows); return `<li><code>${esc(k)}</code> <span class="mono">→ <b>${esc(show(r))}</b></span> <button class="linkbtn small" data-sh="unkeep" data-i="${i}" aria-label="Remove ${esc(k)}">Remove</button></li>`; }).join('');
+  return `<div class="sheet">
+    <div class="fxbar"><span class="namebox mono" aria-label="Selected cell">${ref}</span><label class="fxlab"><span class="sr-only">Formula</span><input type="text" class="mono" data-sh="fx" value="${esc(s.fx)}" placeholder='${esc(ex)}' autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="fxout fxhelp"></label><button class="btn sm" data-sh="keep" ${res.value != null ? '' : 'disabled'}>Keep</button></div>
+    <div class="fxout" id="fxout" aria-live="polite">${res.empty ? '<span class="muted">Type a formula to count or average any column.</span>' : res.err ? `<span class="fxerr">${esc(res.err)}</span>` : `<span class="muted">Result</span> <b class="mono">${esc(res.value)}</b>`}</div>
+    <details class="fxhelp" id="fxhelp" ${s.help ? 'open' : ''}><summary data-sh="help">Formula help</summary><div class="small">
+      <p style="margin:0 0 6px">Formulas start with = and use the column letters above each column name. They count every row in the list, even ones a filter hides. Example: <code>${esc(ex)}</code></p>
+      <ul style="margin:0;padding-left:18px">${FN_HELP.map(([, use, what]) => `<li><code>${esc(use)}</code>: ${esc(what)}</li>`).join('')}</ul>
+      <p style="margin:6px 0 0">Match text like "Y", or numbers like "&gt;=24". You can do math with results: <code>=COUNTIF(A:A,"Y")/ROWS()*100</code>.</p></div></details>
+    ${kept ? `<div class="kept"><span class="eyebrow">Your formulas</span><ul>${kept}</ul></div>` : ''}
+    <div class="toolbar shtools">${cfg.tools || ''}${chips ? `<span class="row" style="gap:6px">${chips}<button class="linkbtn small" data-sh="clear">Clear filters</button></span>` : ''}</div>
+    ${menu}
+    <div class="tablewrap sheetwrap" tabindex="0" role="region" aria-label="Line list rows. Tap a column name to sort it."><table class="ll"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>
+    <div class="shstatus small" aria-live="polite"><span class="count">Showing ${rows.length} of ${cfg.rows.length}${cfg.countLine ? ' · ' + cfg.countLine(rows) : ''}</span>${selP && cfg.rowName ? `<span>Row: <b>#${esc(cfg.rowId(selP))} ${esc(cfg.rowName(selP))}</b></span>` : ''}${stat}</div>
+    ${cfg.legend || ''}</div>`;
+}
+
+/* ---------- taps ---------- */
+function bind(getSt, rerender, save) {
+  if (bind.done) return; bind.done = true;
+  document.addEventListener('click', e => {
+    const el = e.target.closest('[data-sh]'); if (!el) return; const st = getSt(); if (!st) return; const s = sh(st);
+    const a = el.dataset.sh, k = el.dataset.k;
+    if (a === 'sort') { if (s.sort && s.sort.k === k) { if (s.sort.d > 0) s.sort.d = -1; else s.sort = null; } else s.sort = { k, d: 1 }; s.cell = k; rerender(); return; }
+    if (a === 'menu') { s.menu = k && s.menu !== k ? k : null; rerender(); return; }
+    if (a === 'pick') { if (el.dataset.v === '') delete s.f[k]; else s.f[k] = el.dataset.v; s.menu = null; rerender(); return; }
+    if (a === 'clear') { s.f = {}; s.menu = null; rerender(); return; }
+    if (a === 'keep') { const v = (s.fx || '').trim(); if (v && !s.kept.includes(v)) { s.kept.push(v); if (s.kept.length > 10) s.kept.shift(); } rerender(); return; }
+    if (a === 'unkeep') { s.kept.splice(+el.dataset.i, 1); rerender(); return; }
+    if (a === 'help') { setTimeout(() => { const d = el.closest('details'); s.help = !!(d && d.open); save(); }, 0); return; }
+    if (a === 'row') { const td = e.target.closest('td'); s.sel = el.dataset.r; s.cell = td ? td.dataset.k : s.cell; rerender(); return; }
+  });
+  document.addEventListener('input', e => {
+    const t = e.target; if (!t.dataset || t.dataset.sh !== 'fx') return; const st = getSt(); if (!st) return; const s = sh(st);
+    s.fx = t.value; save();
+    const out = document.getElementById('fxout'); const keep = document.querySelector('[data-sh="keep"]');
+    if (out && IC.Sheet._last) { const r = evaluate(s.fx, IC.Sheet._last.cols, IC.Sheet._last.rows); out.innerHTML = r.empty ? '<span class="muted">Type a formula to count or average any column.</span>' : r.err ? `<span class="fxerr">${esc(r.err)}</span>` : `<span class="muted">Result</span> <b class="mono">${esc(r.value)}</b>`; if (keep) keep.disabled = r.value == null; }
+  });
+  document.addEventListener('keydown', e => {
+    const t = e.target; if (!t.dataset || t.dataset.sh !== 'fx' || e.key !== 'Enter') return; e.preventDefault();
+    const btn = document.querySelector('[data-sh="keep"]'); if (btn && !btn.disabled) btn.click();
+  });
+}
+// The case calls this instead of html() so the formula bar can recompute as the student types.
+function render(cfg) { IC.Sheet._last = { cols: cfg.cols, rows: cfg.rows }; return html(cfg); }
+IC.Sheet = { html: render, bind, evaluate, letter, shown };
+})(typeof IC !== 'undefined' ? IC : (window.IC = window.IC || {}));
+
+/* Index Case: tips for first-time players, and the offer of the practice case. Load after link.js.
+   Tips: the first time a student opens each app, a short note at the top of the window says what the
+   app is for. "Got it" hides that note; "Turn tips off" hides them all. "Tips" in the taskbar shows the
+   note for the open app again. The start screen has the on/off switch and the practice-case offer.
+   An instructor can set the starting point for a class in the link: tips=off (tips start off; students
+   can still turn them on) and practice=off (no practice-case offer). Nothing here is scored or saved
+   with a run; the switch and the dismissed notes live in this browser only. */
+(function (IC) {
+'use strict';
+const K_ON = 'ic-tips', K_SEEN = 'ic-tips-seen';
+function esc(s) { return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+let q; try { q = new URLSearchParams(location.search); } catch (e) { q = new URLSearchParams(''); }
+const linkTips = (q.get('tips') || '').toLowerCase(), linkPractice = (q.get('practice') || '').toLowerCase();
+function get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+function put(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+function on() { const v = get(K_ON); if (v === 'on') return true; if (v === 'off') return false; return linkTips !== 'off'; }
+function setOn(v) { put(K_ON, v ? 'on' : 'off'); }
+function seen() { try { return JSON.parse(get(K_SEEN) || '{}'); } catch (e) { return {}; } }
+function markSeen(kase, app, v) { const s = seen(); (s[kase] = s[kase] || {})[app] = v; put(K_SEEN, JSON.stringify(s)); }
+const practiceOff = () => linkPractice === 'off';
+
+// What each app is for. A case can replace any of these.
+const TIPS = {
+  desk: ['Your desk', 'The bar along the bottom opens your apps. Your case clock and to-do list sit at the top on a phone and at the right on a bigger screen. Tap Next on the list to open the app you need.'],
+  mail: ['Mail', 'Start with the oldest messages. A Needs reply tag means someone is waiting on a decision from you, and that decision counts. The tabs show only what still needs a reply, or what you haven’t opened.'],
+  forms: ['Case definition', 'Decide who counts as a case before you call anyone. For each sign, choose Must have, Counts toward or Not used, set the time window, then lock it. Every count after that uses it.'],
+  phone: ['Phone', 'Pick how to ask each question. Open questions let people remember on their own; leading ones put words in their mouths.'],
+  ll: ['Line list', 'This works like a spreadsheet. Tap a column name to sort it, the funnel to filter it, and a row to highlight it. The formula bar takes formulas such as =COUNTIF(B:B,"Y").'],
+  graph: ['Epi curve', 'The game draws the curve from your line list. You pick a bin width that shows the shape honestly, then say what the shape means.'],
+  lab: ['Lab portal', 'Results post here when they’re ready. Check them against your case definition.'],
+  tables: ['Analysis', 'The software built this table from your line list. Work one row by hand so you know what the numbers mean, then say what the table shows.'],
+  brief: ['Briefing', 'Your briefing pulls in your own findings. Choose what to tell the health officer and send it before the deadline on your case clock.'],
+  debrief: ['After-action review', 'Your score and what each choice cost or earned. The biggest point losses are at the top.']
+};
+function tip(kase, app, over) {
+  if (!on()) return '';
+  const s = seen()[kase] || {};
+  if (!s.desk && app !== 'debrief') app = 'desk';
+  if (s[app]) return '';
+  const t = (over && over[app]) || TIPS[app]; if (!t) return '';
+  const order = Object.keys(TIPS); const n = order.indexOf(app) + 1;
+  return `<div class="tip" role="note" aria-label="Tip: ${esc(t[0])}"><div><span class="eyebrow">Tip${n > 0 ? ` ${n} of ${order.length}` : ''} · ${esc(t[0])}</span><p>${esc(t[1])}</p></div><div class="row"><button class="btn sm primary" data-tour="ok" data-app="${esc(app)}">Got it</button><button class="btn sm" data-tour="off">Turn tips off</button></div></div>`;
+}
+// The switch and the practice offer, for the start screen.
+function startHTML(kase) {
+  const pr = practiceOff() ? '' : (() => {
+    const p = new URLSearchParams(location.search); p.delete('tips'); p.set('back', kase);
+    return `<div class="note practice"><b>New to outbreak cases?</b> Try the practice case first. It takes about 5 minutes, walks you through every app with hints, and isn’t scored. <a class="btn sm" href="../practice/?${esc(p.toString())}">Open the practice case</a></div>`;
+  })();
+  return `<div class="tourstart">${pr}<label class="tipswitch"><input type="checkbox" data-tour="toggle" ${on() ? 'checked' : ''}> Show a tip the first time I open each app</label></div>`;
+}
+function trayHTML() { return `<button class="trayb" data-tour="again" aria-label="Show the tip for this app">Tips</button>`; }
+function bind(kase, getApp, rerender, toast) {
+  if (bind.done) return; bind.done = true;
+  document.addEventListener('click', e => {
+    const el = e.target.closest('[data-tour]'); if (!el) return; const a = el.dataset.tour;
+    if (a === 'ok') { markSeen(kase, el.dataset.app, true); rerender(); return; }
+    if (a === 'off') { setOn(false); rerender(); if (toast) toast('Tips are off. Tap Tips in the bar to see one again.'); return; }
+    if (a === 'again') { setOn(true); markSeen(kase, getApp() || 'desk', false); rerender(); const t = document.querySelector('.tip'); if (t) { t.setAttribute('tabindex', '-1'); t.focus({ preventScroll: true }); t.scrollIntoView({ block: 'nearest' }); } return; }
+  });
+  document.addEventListener('change', e => { const t = e.target; if (t.dataset && t.dataset.tour === 'toggle') { setOn(t.checked); if (t.checked) { const s = seen(); delete s[kase]; put(K_SEEN, JSON.stringify(s)); } } });
+}
+IC.Tour = { on, setOn, tip, startHTML, trayHTML, bind, practiceOff, TIPS };
+})(typeof IC !== 'undefined' ? IC : (window.IC = window.IC || {}));
+
+/* Index Case: the symptom rows of the case-definition form, shared by every case.
+   One row per sign, with three choices: Must have, Counts toward, Not used. The inputs keep the
+   names the cases already read (data-def="required" / "anyOf", value = the sign), so the case's
+   own scoring and saved runs work as before; "none" takes the sign out of both lists. */
+(function (IC) {
+'use strict';
+function esc(s) { return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+// list: the signs; label(s): their names; d: the case's S.def; dis: 'disabled' once locked; minSel: the "at least N" select.
+function html(list, label, d, dis, minSel, title) {
+  const rows = list.map(s => {
+    const cur = d.required.includes(s) ? 'required' : d.anyOf.includes(s) ? 'anyOf' : 'none';
+    const opt = (v, t) => `<label class="seg${cur === v ? ' on' : ''}"><input type="radio" name="def-${esc(s)}" data-def="${v}" value="${esc(s)}" ${cur === v ? 'checked' : ''} ${dis}><span>${t}</span></label>`;
+    return `<div class="defrow" role="radiogroup" aria-label="${esc(label(s))}"><span class="defname">${esc(label(s))}</span><span class="segs">${opt('required', 'Must have')}${opt('anyOf', 'Counts toward')}${opt('none', 'Not used')}</span></div>`;
+  }).join('');
+  const nReq = d.required.length, nAny = d.anyOf.length;
+  return `<fieldset class="defset"><legend>${esc(title || 'Signs and results')}</legend>
+    <p class="small muted" style="margin:0 0 8px">A case has every sign marked Must have, plus at least the number below of the signs marked Counts toward.</p>
+    <div class="defrows">${rows}</div>
+    <div class="row" style="margin-top:12px"><span>Plus at least</span>${minSel}<span>of the Counts toward signs</span><span class="muted small">(0 means none needed)</span></div>
+    <p class="small" style="margin:8px 0 0" aria-live="polite">Now: <b>${nReq}</b> Must have, <b>${nAny}</b> Counts toward.</p></fieldset>`;
+}
+// The change handler for those radios. Returns true when it handled the event.
+function change(t, def) {
+  if (!t.dataset || !t.dataset.def || t.type !== 'radio') return false;
+  if (!t.checked) return true;
+  const v = t.value;
+  ['required', 'anyOf'].forEach(g => { const i = def[g].indexOf(v); if (i >= 0) def[g].splice(i, 1); });
+  if (t.dataset.def === 'required' || t.dataset.def === 'anyOf') def[t.dataset.def].push(v);
+  return true;
+}
+// Phones: tables marked "stack" show each row as a card; this copies each column's name onto its cells.
+function stack(root) {
+  (root || document).querySelectorAll('table.stack').forEach(t => {
+    const heads = [...t.querySelectorAll('thead th')].map(th => th.textContent.trim());
+    t.querySelectorAll('tbody tr').forEach(tr => [...tr.children].forEach((td, i) => { if (!heads[i]) return; td.setAttribute('data-label', heads[i]); if (!td.querySelector(':scope > .v') && td.childNodes.length) { const v = document.createElement('span'); v.className = 'v'; while (td.firstChild) v.appendChild(td.firstChild); td.appendChild(v); } }));
+  });
+}
+IC.DefRows = { html, change };
+IC.Stack = stack;
 })(typeof IC !== 'undefined' ? IC : (window.IC = window.IC || {}));
 
 (function () {
@@ -1281,6 +1802,7 @@ function viewStart() {
     <div class="folder" style="max-width:760px"><span class="eyebrow">Case 01 · BNQ-01</span><h1 style="font-size:30px;margin:8px 0 6px">The Banquet</h1><p style="margin:0;max-width:60ch">A county clinic has nine calls about diarrhea and fever, all from people at Saturday’s youth league banquet. Your supervisor is assigning it to you.</p></div>
     ${IC.Link.startNoteHTML(IC.Link.level ? runsAt(IC.Link.level) : 0)}
     ${IC.Who.fieldHTML()}
+    ${IC.Tour.startHTML('banquet')}
     <h2 style="font-size:18px">${IC.Link.level ? 'Your level' : 'Pick your level'}</h2>
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px">${shown.map(([k, n, d]) => `<button class="opt" data-act="level" data-v="${k}"${IC.Link.triesLeft(runsAt(k)) <= 0 ? ' disabled aria-disabled="true"' : ''} style="flex-direction:column;align-items:flex-start;text-align:left;background:var(--win);color:var(--fg)"><b style="font-size:17px">${n}</b><span class="small muted">${d}</span>${tries[k] && tries[k].length ? `<span class="small muted">First score: ${scoreOf(tries[k][0])} · ${tries[k].length} ${tries[k].length === 1 ? 'attempt' : 'attempts'}</span>` : ''}</button>`).join('')}</div>
     <p class="small muted" style="margin:0">Your level stays fixed for this run. Your first score at each level is kept, even if you replay. ${IC.Link.CLOCK_NOTE}</p>
@@ -1340,31 +1862,31 @@ function renderBar() {
   const u = unread();
   $('bar').innerHTML = APPS.map(([id, label, glyph, col]) =>
     `<button class="app" data-act="open" data-id="${id}" ${S.app === id ? 'aria-current="page"' : ''}><span class="ic" style="background:${col}" aria-hidden="true">${glyph}</span>${label}${id === 'mail' && u ? `<span class="badge">${u}</span>` : ''}</button>`).join('') +
-    `<div class="tray"><button class="trayb" data-act="calc">Calculator</button><button class="trayb" data-act="theme" aria-label="Switch light or dark">Light/dark</button><span class="clk mono">${fmtClock(now())}</span></div>`;
+    `<div class="tray">${IC.Tour.trayHTML()}<button class="trayb" data-act="calc">Calculator</button><button class="trayb" data-act="theme" aria-label="Switch light or dark">Light/dark</button><span class="clk mono">${fmtClock(now())}</span></div>`;
 }
 function notepadHTML() {
   const ts = tasks(); const firstOpen = ts.findIndex(t => !t[1]);
-  return `<div class="notepad"><h2>Banquet</h2><ul>${ts.map((t, i) => `<li class="${t[1] ? 'done' : i === firstOpen ? 'now' : ''}">${esc(t[0])}</li>`).join('')}</ul></div>`;
+  return `<div class="notepad"><h2>Banquet</h2><ul>${ts.map((t, i) => `<li class="${t[1] ? 'done' : i === firstOpen ? 'now' : ''}"${t[1] || !t[2] ? '' : ` data-app="${t[2]}"`}>${t[1] || !t[2] ? esc(t[0]) : `<button class="npgo" data-act="open" data-id="${t[2]}">${esc(t[0])}</button>`}</li>`).join('')}</ul></div>`;
 }
 function renderSide() {
   $('side').innerHTML = `<div class="clockcard"><span class="eyebrow">Case clock</span><span class="eyebrow">Day ${caseDay(S.clock)}</span><span class="big">${fmtClock(now())}</span><span class="muted small" style="grid-column:1 / -1">Briefing due Tue 12:00 PM</span>${!S.brief.sent && now() > DUE ? '<span class="late small">Your briefing is late</span>' : ''}</div>` + notepadHTML() +
     `${IC.Who.lineHTML(S.student)}<button class="btn sm" data-act="restart" style="align-self:flex-start;background:transparent;color:var(--bar-fg);border-color:rgba(255,255,255,.25)">Start the case over</button>`;
   IC.Who.mobile($('side'));
 }
-function win(title, right, body) { return `<div class="titlebar"><span class="dots" aria-hidden="true"><span></span><span></span><span></span></span><span class="wtitle" tabindex="-1">${title}</span>${right ? `<span class="right">${right}</span>` : ''}</div>${body}`; }
+function win(title, right, body) { return `<div class="titlebar"><span class="dots" aria-hidden="true"><span></span><span></span><span></span></span><span class="wtitle" tabindex="-1">${title}</span>${right ? `<span class="right">${right}</span>` : ''}</div>${S.level ? IC.Tour.tip(KEY, S.app) : ''}${body}`; }
 
 function viewMail() {
-  const ms = mails();
-  if (!ms.find(m => m.id === S.mailOpen)) S.mailOpen = ms[0].id;
-  const m = ms.find(x => x.id === S.mailOpen); S.read[m.id] = true;
-  const list = ms.map(x => `<button class="mitem ${S.read[x.id] ? '' : 'unread'}" data-act="mail" data-id="${x.id}" ${x.id === m.id ? 'aria-current="true"' : ''}><span class="from"><b>${esc(x.from)}</b><span class="small muted">${x.time}</span></span><span class="subj">${esc(x.subj)}</span><span class="prev">${esc(x.body[x.body.length - 1])}</span></button>`).join('');
-  let extra = '';
-  if (m.attach) extra += `<div class="row"><span class="note mono">📎 ${m.attach}</span></div>`;
-  if (m.act) extra += `<div class="row"><button class="btn primary" data-act="open" data-id="${m.act[0]}">${m.act[1]}</button></div>`;
-  if (m.id === 'm7') extra += `<div class="row"><button class="btn primary" data-act="open" data-id="brief">Answer it in your briefing</button></div>`;
-  if (m.push) extra += pushbackHTML();
-  if (m.trap) extra += trapHTML(m);
-  return win('Mail · Epidemiology Program', `${unread()} unread`, `<div class="mail"><div class="mlist" id="inbox">${list}</div><article class="mread"><a class="mback linkbtn" href="#inbox">↑ Back to the inbox (${ms.length})</a><h1 style="font-size:22px">${esc(m.subj)}</h1><div class="who"><span class="av" style="background:${m.av}">${m.ini}</span><div><div style="font-weight:600">${esc(m.from)}</div><div class="small muted">to you · ${m.time}</div></div></div>${m.body.map(p => `<p>${esc(p)}</p>`).join('')}${extra}</article></div>`);
+  const extra = m => {
+    let x = '';
+    if (m.attach) x += `<div class="row"><span class="note mono">📎 ${m.attach}</span></div>`;
+    if (m.act) x += `<div class="row"><button class="btn primary" data-act="open" data-id="${m.act[0]}">${m.act[1]}</button></div>`;
+    if (m.id === 'm7') x += `<div class="row"><button class="btn primary" data-act="open" data-id="brief">Answer it in your briefing</button></div>`;
+    if (m.push) x += pushbackHTML();
+    if (m.trap) x += trapHTML(m);
+    return x;
+  };
+  const mb = IC.Mailbox.html({ ms: mails(), S, extra, esc });
+  return win('Mail · Epidemiology Program', mb.right, mb.body);
 }
 function pushbackHTML() {
   const f = truthFood('potato'), st = truthStrat(); const cat = stratCat();
@@ -1388,8 +1910,7 @@ function viewForms() {
   const res = S.defApplied ? `<div class="note good">Locked ${fmtClock(S.defLockedAt)}, after checking it with your supervisor and the clinic. <b class="mono">${pop().filter(p => p.isCase).length}</b> of the ${pop().length} people in your line list meet it right now. Every later count uses this definition.</div>` : (S.defRevised ? '<div class="note warn">You reopened your definition after the lab results. Lock it again, then redo the curve and the tables.</div>' : '');
   return win('Forms · Case definition', S.defApplied ? 'locked' : 'draft', `<div class="wbody">
     <div><span class="eyebrow">Banquet cluster · case definition</span><h1 style="font-size:24px;margin-top:4px">Who counts as a case?</h1><p class="muted" style="margin:6px 0 0;max-width:64ch">Person: attended the banquet on Saturday. Place: the rec center. Time and clinical picture are yours to set. Once you lock it, you judge every person the same way.</p></div>
-    <fieldset><legend>Must have all of these</legend><div class="checks">${SYMS.map(s => chk('required', s)).join('')}</div></fieldset>
-    <fieldset><legend>Plus at least <select id="minAny" data-defnum="minAnyOf" aria-label="How many of these symptoms a case needs, at least" ${S.defApplied ? 'disabled' : ''}>${[0, 1, 2, 3].map(n => `<option value="${n}" ${d.minAnyOf === n ? 'selected' : ''}>${n}</option>`).join('')}</select> of these <span class="muted small" style="font-weight:400">(0 means no extra symptoms needed)</span></legend><div class="checks">${SYMS.map(s => chk('anyOf', s)).join('')}</div></fieldset>
+    ${IC.DefRows.html(SYMS, s => lbl[s], d, S.defApplied ? 'disabled' : '', `<select id="minAny" data-defnum="minAnyOf" aria-label="How many of these symptoms a case needs, at least" ${S.defApplied ? 'disabled' : ''}>${[0, 1, 2, 3].map(n => `<option value="${n}" ${d.minAnyOf === n ? 'selected' : ''}>${n}</option>`).join('')}</select>`)}
     <fieldset><legend id="onsetLbl">Onset within</legend><div class="row"><select id="onsetWin" data-defnum="windowHours" aria-labelledby="onsetLbl onsetAfter" ${S.defApplied ? 'disabled' : ''}><option value="0" ${!d.windowHours ? 'selected' : ''}>Choose…</option>${[24, 48, 72, 96, 120, 168].map(n => `<option value="${n}" ${d.windowHours === n ? 'selected' : ''}>${n} hours</option>`).join('')}</select><span class="muted small" id="onsetAfter">after the meal, Saturday 6:00 PM</span></div></fieldset>
     ${res}<div class="row">${S.defApplied ? `<button class="btn primary" data-act="open" data-id="phone">Start calling people</button>` : `<button class="btn primary" data-act="lockdef">Lock the case definition</button>`}</div></div>`);
 }
@@ -1417,27 +1938,25 @@ function viewPhone() {
 }
 function cap(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
 
-function filtered() {
-  const f = S.ll.filters;
-  return visible().filter(p => {
-    if (f.case === 'Y' && !p.isCase) return false; if (f.case === 'N' && p.isCase) return false;
-    for (const [k] of FOODS) { if (f[k] === 'Y' && !p[k]) return false; if (f[k] === 'N' && p[k]) return false; }
-    return true;
-  });
-}
 function viewLL() {
-  const f = S.ll.filters; const rows = filtered();
-  if (S.ll.sort === 'onset') rows.sort((a, b) => (a.onset == null ? 999 : a.onset) - (b.onset == null ? 999 : b.onset)); else rows.sort((a, b) => a.id - b.id);
-  const sel = (k, label) => `<label>${label}<select data-filter="${k}"><option value="">Any</option><option value="Y" ${f[k] === 'Y' ? 'selected' : ''}>Y</option><option value="N" ${f[k] === 'N' ? 'selected' : ''}>N</option></select></label>`;
-  const cases = rows.filter(p => p.isCase).length;
-  const head = `<tr><th>ID</th><th>Name</th><th>Role</th><th>Age</th><th>Onset</th>${S.ll.hours ? '<th>Hours</th>' : ''}${SYMS.map(s => `<th title="${s}">${SYM_SHORT[s]}</th>`).join('')}<th>Case</th>${FOODS.map(([k]) => `<th>${({potato:'Potato',slaw:'Slaw',chicken:'Chicken',hotdog:'Hot dog',brownie:'Brownie',lemonade:'Lemonade'})[k]}</th>`).join('')}</tr>`;
-  const body = rows.map(p => `<tr class="${p.garcia || p.sib ? 'new' : ''}"><td>${p.id}</td><td>${esc(p.last)}, ${esc(p.first)}</td><td>${esc(p.role)}</td><td>${p.age}</td><td>${p.anySymptom ? onsetClock(p.onset) : ''}</td>${S.ll.hours ? `<td>${p.anySymptom ? p.onset : ''}</td>` : ''}${SYMS.map(s => `<td class="${p.sym[s] ? 'y' : ''}">${p.sym[s] ? 'Y' : ''}</td>`).join('')}<td class="${p.isCase ? 'case' : ''}">${S.defApplied ? (p.isCase ? 'Y' : 'N') : '—'}</td>${FOODS.map(([k]) => `<td>${p[k] ? 'Y' : 'N'}</td>`).join('')}</tr>`).join('');
-  return win('Line list · banquet_linelist', `${visible().length} people`, `<div class="toolbar"><label>Case<select data-filter="case"><option value="">Any</option><option value="Y" ${f.case === 'Y' ? 'selected' : ''}>Y</option><option value="N" ${f.case === 'N' ? 'selected' : ''}>N</option></select></label>${FOODS.map(([k, n]) => sel(k, n)).join('')}<label>Sort<select data-sort="1"><option value="id">ID</option><option value="onset" ${S.ll.sort === 'onset' ? 'selected' : ''}>Onset</option></select></label><label style="flex-direction:row;align-items:center;gap:6px;min-height:34px"><input type="checkbox" data-hours="1" ${S.ll.hours ? 'checked' : ''}>Hours since meal</label><span class="count">Showing ${rows.length} · Case = Y: <b>${S.defApplied ? cases : '—'}</b></span></div>
-  ${S.defApplied ? '' : '<div class="note warn" style="margin:12px">The Case column fills in once you lock a case definition.</div>'}
-  <div class="tablewrap" tabindex="0" role="region" aria-label="Line list rows"><table class="ll"><thead>${head}</thead><tbody>${body}</tbody></table></div>
-  <div class="small muted" style="padding:8px 14px">Meal: Saturday 6:00 PM. D diarrhea · Cr cramps · F fever · N nausea · V vomiting · H headache · BS bloody stool. Highlighted rows were added after the first list.</div>`);
+  const SH = { potato: 'Potato', slaw: 'Slaw', chicken: 'Chicken', hotdog: 'Hot dog', brownie: 'Brownie', lemonade: 'Lemonade' };
+  const cols = [
+    { key: 'id', label: 'ID', cell: p => p.id, freeze: 44 },
+    { key: 'name', label: 'Name', cell: p => `${p.last}, ${p.first}`, freeze: 132 },
+    { key: 'role', label: 'Role', cell: p => p.role },
+    { key: 'age', label: 'Age', cell: p => p.age },
+    { key: 'onset', label: 'Onset', title: 'Onset of first symptom', cell: p => p.anySymptom ? onsetClock(p.onset) : '', sort: p => p.anySymptom ? p.onset : '' },
+    ...(S.ll.hours ? [{ key: 'hours', label: 'Hours', title: 'Hours from the meal to first symptom', cell: p => p.anySymptom ? p.onset : '' }] : []),
+    ...SYMS.map(s => ({ key: s, label: SYM_SHORT[s], title: cap(s), cell: p => p.sym[s] ? 'Y' : '', cls: p => p.sym[s] ? 'y' : '' })),
+    { key: 'case', label: 'Case', cell: p => S.defApplied ? (p.isCase ? 'Y' : 'N') : '—', cls: p => p.isCase && S.defApplied ? 'case' : '' },
+    ...FOODS.map(([k, n]) => ({ key: k, label: SH[k], title: n, yn: true, cell: p => p[k] ? 'Y' : 'N' }))
+  ];
+  const sheet = IC.Sheet.html({ cols, rows: visible(), st: S.ll, rowId: p => p.id, rowName: p => `${p.first} ${p.last}`, rowCls: p => p.garcia || p.sib ? 'new' : '',
+    countLine: rows => `Case = Y: <b>${S.defApplied ? rows.filter(p => p.isCase).length : '—'}</b>`,
+    tools: `<label class="shcheck"><input type="checkbox" data-hours="1" ${S.ll.hours ? 'checked' : ''}>Hours since meal column</label>`,
+    legend: '<div class="small muted" style="padding:8px 14px">Meal: Saturday 6:00 PM. D diarrhea · Cr cramps · F fever · N nausea · V vomiting · H headache · BS bloody stool. Highlighted rows were added after the first list.</div>' });
+  return win('Line list · banquet_linelist', `${visible().length} people`, `<h1 class="sr-only">Line list</h1>${S.defApplied ? '' : '<div class="note warn" style="margin:12px">The Case column fills in once you lock a case definition.</div>'}${sheet}`);
 }
-
 function viewGraph() {
   if (!S.defApplied || S.call.step < 3) return win('Epi curve', '', `<div class="wbody"><div class="locked">You need a locked case definition and your first interview done before the curve means anything.</div></div>`);
   if (isE() && !S.dec.nonresp) return win('Epi curve', '', `<div class="wbody"><div class="locked">Check your mail. The league has a question about the survey that decides who is in your data.</div></div>`);
@@ -1460,7 +1979,7 @@ function viewGraph() {
     read = c.readDone ? `<div class="note good">Clipped to the case file: ${c.shape === 'point' ? 'point source' : esc(c.shape)}, median incubation ${esc(c.median)} h, plotted in ${bin}-hour bins.</div>${c.msg ? `<div class="note ${S.pts.curve + S.pts.shape + S.pts.median >= 18 ? 'good' : 'warn'}">${c.msg}</div>` : ''}` :
       `<fieldset><legend>Read your curve</legend><div style="display:grid;gap:8px">${[['point', 'Point source: one exposure, one sharp peak'], ['continuous', 'Continuous common source'], ['propagated', 'Propagated, person to person']].map(([v, t]) => `<label class="opt"><input type="radio" name="shape" value="${v}" data-bind="curve.shape" ${c.shape === v ? 'checked' : ''}><span>${t}</span></label>`).join('')}</div>
       <div class="row" style="margin-top:12px"><label class="small" style="display:flex;flex-direction:column;gap:4px;font-weight:600">Median incubation (hours)<input type="number" id="median" data-bind="curve.median" value="${esc(c.median)}" style="width:140px"></label></div>
-      ${hint('<p class="small muted" style="margin:8px 0 0">Sort the line list by onset, turn on Hours since meal, filter Case = Y, and find the middle case.</p>')}
+      ${hint('<p class="small muted" style="margin:8px 0 0">In the line list, turn on the Hours column, filter Case to Y, tap Hours to sort it, and find the middle case.</p>')}
       <div class="row" style="margin-top:10px"><button class="btn primary" data-act="readcurve">Clip it to the case file</button></div></fieldset>`;
   }
   return win('Epi curve · from your line list', bin ? `${bin}-hour bins` : '', `<div class="wbody">
@@ -1475,7 +1994,7 @@ function viewLab() {
   const missed = posted && S.defApplied ? specs.filter(p => !p.isCase) : [];
   const missNote = missed.length ? `<div class="note warn">${missed.map(p => '#' + p.id).join(', ')} grew <i>Salmonella</i> but ${missed.length === 1 ? 'doesn’t' : 'don’t'} meet your case definition.${S.curve.readDone && !S.tab.read && !S.defRevised ? ' You can reopen the definition once. It costs an hour, and you’ll redo the curve and the tables.' : ''}</div>${S.curve.readDone && !S.tab.read && !S.defRevised ? '<div class="row"><button class="btn" data-act="revisedef">Reopen my case definition</button></div>' : ''}` : '';
   return win('Lab portal', 'State Public Health Laboratory', `<div class="labband"><span>STATE PUBLIC HEALTH LABORATORY</span><span style="margin-left:auto;font-weight:500">Outbreak ref BNQ-01</span></div><div class="wbody">
-    <h1 style="font-size:22px">Specimen results</h1><div style="overflow-x:auto" tabindex="0" role="region" aria-label="Specimen results table"><table class="lab"><thead><tr><th>Specimen</th><th>Line list ID</th><th>Type</th><th>Culture</th><th>Serotype</th><th>Status</th></tr></thead><tbody>${rows}</tbody></table></div>
+    <h1 style="font-size:22px">Specimen results</h1><div style="overflow-x:auto" tabindex="0" role="region" aria-label="Specimen results table"><table class="lab stack"><thead><tr><th>Specimen</th><th>Line list ID</th><th>Type</th><th>Culture</th><th>Serotype</th><th>Status</th></tr></thead><tbody>${rows}</tbody></table></div>
     ${missNote}
     ${posted ? (S.labSeen ? '<div class="note good">Added to your case file: every specimen grew Salmonella, presumptive serotype Enteritidis.</div>' : '<div class="row"><button class="btn primary" data-act="labseen">Add results to the case file</button></div>') : '<div class="note">Culture results usually post in 1 to 2 days. Keep working the case; results post to this portal.</div>'}</div>`);
 }
@@ -1492,7 +2011,7 @@ function viewTables() {
   }).join('');
   const cards = FOODS.map(([k, n]) => {
     const tr = truthFood(k); const hide = k === HAND && !T.done;
-    return `<div class="arcard"><b>${n}</b><div class="arl"><span class="muted">Ate it</span><span class="mono">${tr.t.a} of ${tr.t.a + tr.t.b} sick · ${hide ? '?' : tr.ar1.toFixed(1) + '%'}</span></div><div class="arl"><span class="muted">Didn’t eat it</span><span class="mono">${tr.t.c} of ${tr.t.c + tr.t.d} sick · ${hide ? '?' : tr.ar0.toFixed(1) + '%'}</span></div><div class="arl"><span class="muted">Risk ratio</span><span class="mono"><b>${hide ? '?' : f2(tr.rr)}</b>${ci ? ` <span class="muted">(${hide ? '?' : f2(tr.lo) + ' to ' + f2(tr.hi)})</span>` : ''}</span></div></div>`;
+    return `<details class="arcard"><summary><b>${n}</b><span class="mono">RR ${hide ? '?' : f2(tr.rr)}</span></summary><div class="arl"><span class="muted">Ate it</span><span class="mono">${tr.t.a} of ${tr.t.a + tr.t.b} sick · ${hide ? '?' : tr.ar1.toFixed(1) + '%'}</span></div><div class="arl"><span class="muted">Didn’t eat it</span><span class="mono">${tr.t.c} of ${tr.t.c + tr.t.d} sick · ${hide ? '?' : tr.ar0.toFixed(1) + '%'}</span></div><div class="arl"><span class="muted">Risk ratio</span><span class="mono"><b>${hide ? '?' : f2(tr.rr)}</b>${ci ? ` <span class="muted">(${hide ? '?' : f2(tr.lo) + ' to ' + f2(tr.hi)})</span>` : ''}</span></div></details>`;
   }).join('');
   const table = `<div class="arcards">${cards}</div><div class="artable" style="overflow-x:auto" tabindex="0" role="region" aria-label="Attack rate table"><table class="lab"><thead><tr><td></td><th colspan="3" scope="colgroup">Ate it</th><th colspan="3" scope="colgroup">Didn’t eat it</th><td></td>${ci ? '<td></td>' : ''}</tr><tr><th>Food</th><th>People</th><th>Cases</th><th>AR %</th><th>People</th><th>Cases</th><th>AR %</th><th>RR</th>${ci ? '<th>95% CI</th>' : ''}</tr></thead><tbody>${rows}</tbody></table></div>`;
   const t0 = truthFood(HAND).t;
@@ -1726,7 +2245,7 @@ const VIEWS = { mail: viewMail, forms: viewForms, phone: viewPhone, ll: viewLL, 
 function focusKey(el) {
   if (!el || el === document.body || !el.closest) return null;
   const d = el.dataset || {}; const zone = el.closest('#bar') ? '#bar' : el.closest('#win') ? '#win' : null; if (!zone) return null;
-  const attrs = ['act', 'id', 'v', 'w', 'bind', 'def', 'defnum', 'filter', 'sort', 'hours', 'rec', 'bud', 'excl', 'trap', 'key'];
+  const attrs = ['act', 'id', 'v', 'w', 'sh', 'k', 'tour', 'app', 'bind', 'def', 'defnum', 'filter', 'sort', 'hours', 'rec', 'bud', 'excl', 'trap', 'key'];
   let sel = attrs.filter(a => d[a] !== undefined).map(a => `[data-${a}="${CSS.escape(d[a])}"]`).join('');
   if (el.name) sel += `[name="${CSS.escape(el.name)}"]`;
   if (el.type === 'radio' || el.type === 'checkbox') sel += `[value="${CSS.escape(el.value)}"]`;
@@ -1742,6 +2261,7 @@ function render() {
   $('win').innerHTML = !S.level ? viewStart() : (VIEWS[S.app] || viewMail)();
   renderBar(); renderSide();
   renderCalc();
+  IC.Stack($('win'));
   save();
   const fresh = [...$('win').querySelectorAll('.note, .b.them')].filter(n => !oldNotes.has(n.textContent));
   const changed = lastView !== null && view !== lastView; lastView = view;
@@ -1884,7 +2404,7 @@ function sendBrief() {
   const bl = S.brief.bottom.toLowerCase();
   S.pts.bottom = (/potato/.test(bl) ? 1 : 0) + (/saturday|concession|stand|home.?made|dishes|potluck/.test(bl) ? 1 : 0);
   advance(at(2, 10, 45)); S.brief.sentAt = now(); S.pts.late = S.brief.sentAt > DUE ? -4 : 0;
-  S.brief.sent = true; S.app = 'mail'; S.mailOpen = 'm8'; toast('Briefing sent. The health officer replied.'); render();
+  S.brief.sent = true; S.app = 'mail'; S.mailOpen = 'm8'; S.mailView = 'read'; toast('Briefing sent. The health officer replied.'); render();
 }
 function sendPush() {
   if (!S.brief.push) { toast('Pick a reply.'); return; }
@@ -1898,7 +2418,9 @@ document.addEventListener('click', e => {
   const el = e.target.closest('[data-act]'); if (!el) return;
   const a = el.dataset.act, id = el.dataset.id;
   if (a === 'open') { S.app = id; if (id === 'debrief') S.read.m9 = true; render(); $('win').scrollIntoView({ block: 'start' }); return; }
-  if (a === 'mail') { S.app = 'mail'; S.mailOpen = id; render(); if (window.matchMedia && matchMedia('(max-width: 900px)').matches) { const r = document.querySelector('.mread'); if (r) r.scrollIntoView({ block: 'start' }); } return; }
+  if (a === 'mail') { S.app = 'mail'; S.mailOpen = id; S.mailView = 'read'; render(); if (IC.Mailbox.phone()) $('win').scrollIntoView({ block: 'start' }); return; }
+  if (a === 'inbox') { S.mailView = 'list'; render(); $('win').scrollIntoView({ block: 'start' }); return; }
+  if (a === 'mailtab') { S.mailTab = el.dataset.v; render(); return; }
   if (a === 'calc') { S.calcOpen = !S.calcOpen; render(); if (S.calcOpen) { const i = $('calcin'); if (i) i.focus(); } return; }
   if (a === 'theme') { const r = document.documentElement; const dark = r.dataset.theme ? r.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches; r.dataset.theme = dark ? 'light' : 'dark'; return; }
   if (a === 'lockdef') return lockDef();
@@ -1929,6 +2451,7 @@ document.addEventListener('input', e => {
 });
 document.addEventListener('change', e => {
   const t = e.target;
+  if (IC.DefRows.change(t, S.def)) { render(); save(); return; }
   if (t.dataset.def) { const arr = S.def[t.dataset.def]; const i = arr.indexOf(t.value); if (t.checked && i < 0) arr.push(t.value); if (!t.checked && i >= 0) arr.splice(i, 1); if (t.dataset.def === 'required') { const j = S.def.anyOf.indexOf(t.value); if (t.checked && j >= 0) S.def.anyOf.splice(j, 1); render(); } save(); return; }
   if (t.dataset.defnum) { S.def[t.dataset.defnum] = Number(t.value); save(); return; }
   if (t.dataset.filter) { S.ll.filters[t.dataset.filter] = t.value; render(); return; }
@@ -1942,6 +2465,8 @@ document.addEventListener('change', e => {
 });
 document.addEventListener('keydown', e => { if (e.target.id === 'calcin' && e.key === 'Enter') { const r = calcEval(S.calcExpr); if (isFinite(r)) { S.calcExpr = String(Math.round(r * 10000) / 10000); renderCalc(); save(); } } });
 
+IC.Sheet.bind(() => S && S.ll, render, save);
+IC.Tour.bind(KEY, () => S && S.app, render, toast);
 render();
 })();
 </script>

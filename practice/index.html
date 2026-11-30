@@ -1,0 +1,1829 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<script>window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };</script>
+<script defer src="/_vercel/insights/script.js"></script>
+<title>Practice case: Index Case</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&family=Caveat:wght@500;700&display=swap">
+<style>
+/* Layout: a county epidemiologist's work computer. Slate desktop, one app window open at a time,
+   a handwritten notepad of tasks on the right, a taskbar of apps at the bottom. On phones the window
+   fills the screen and the taskbar becomes a scrolling bottom bar. */
+:root {
+  --desk: #2F3D4A; --desk-2: #3B4C5C; --bar: rgba(16,22,28,.92); --bar-fg: #E8EEF3; --bar-muted: #A9B6C2;
+  --win: #FFFFFF; --win-2: #F3F5F7; --win-3: #E9EDF1; --line: #D3DAE0; --line-2: #E8ECEF;
+  --fg: #1B2530; --muted: #4F5D6B; --accent: #1F5FA8; --accent-ink: #FFFFFF; --accent-soft: #EAF1FA;
+  --good: #256B42; --good-soft: #E6F4EB; --warn: #B45309; --warn-ink: #7C2D12; --warn-soft: #FFF4E5;
+  --bad: #B4412C; --bad-soft: #FBE8E4; --paper: #FFF6C9; --paper-rule: #E8DB98; --paper-ink: #2A3340;
+  --manila: #E9D9A6; --stamp: #8F2F1E; --folder-muted: #4F5D6B; --grid: #CFE0EC; --grid-2: #E6EFF5; --graph: #FBFCF8;
+  --font-ui: Inter, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, Menlo, Consolas, monospace;
+  --font-hand: Caveat, 'Comic Sans MS', cursive;
+  --shadow: 0 18px 50px rgba(0,0,0,.35);
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --desk: #121A21; --desk-2: #1B2731; --win: #18222C; --win-2: #1F2B36; --win-3: #26333F; --line: #34434F; --line-2: #2A3743;
+  --fg: #E3EAF0; --muted: #9AA9B6; --accent: #6FA8E8; --accent-ink: #0B1520; --accent-soft: #1C3148;
+  --good: #6FCF97; --good-soft: #17301F; --warn: #F2B35B; --warn-ink: #F6C987; --warn-soft: #36270F;
+  --bad: #F08A76; --bad-soft: #3A1E19; --paper: #3A3520; --paper-rule: #4D4628; --paper-ink: #F2E8B8;
+  --manila: #4A4126; --stamp: #F7AE9F; --folder-muted: #C3CDD6; --grid: #2C4152; --grid-2: #22323F; --graph: #141D25; color-scheme: dark; } }
+:root[data-theme="dark"] {
+  --desk: #121A21; --desk-2: #1B2731; --win: #18222C; --win-2: #1F2B36; --win-3: #26333F; --line: #34434F; --line-2: #2A3743;
+  --fg: #E3EAF0; --muted: #9AA9B6; --accent: #6FA8E8; --accent-ink: #0B1520; --accent-soft: #1C3148;
+  --good: #6FCF97; --good-soft: #17301F; --warn: #F2B35B; --warn-ink: #F6C987; --warn-soft: #36270F;
+  --bad: #F08A76; --bad-soft: #3A1E19; --paper: #3A3520; --paper-rule: #4D4628; --paper-ink: #F2E8B8;
+  --manila: #4A4126; --stamp: #F7AE9F; --folder-muted: #C3CDD6; --grid: #2C4152; --grid-2: #22323F; --graph: #141D25; color-scheme: dark; }
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+/* --barh: the taskbar's real height, including the iPhone home-bar strip, so nothing hides under it. */
+:root { --barh: calc(56px + env(safe-area-inset-bottom, 0px)); }
+html { scroll-padding-bottom: calc(var(--barh) + 12px); }
+body { margin: 0; background: var(--desk); background-image: radial-gradient(circle at 70% 25%, var(--desk-2) 0, var(--desk) 62%); color: var(--fg); font: 15px/1.5 var(--font-ui); -webkit-font-smoothing: antialiased; }
+button, input, select, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.muted { color: var(--muted); }
+.small { font-size: 13px; }
+h1, h2, h3 { margin: 0; line-height: 1.2; text-wrap: balance; }
+
+.desk { min-height: 100%; display: flex; flex-direction: column; }
+.stage { flex: 1; display: flex; gap: 24px; align-items: flex-start; padding-top: 24px; padding-bottom: calc(var(--barh) + 34px); padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); max-width: 1440px; width: 100%; margin: 0 auto; }
+.window { flex: 1 1 auto; min-width: 0; background: var(--win); border-radius: 10px; box-shadow: var(--shadow); overflow: hidden; display: flex; flex-direction: column; }
+.titlebar { min-height: 40px; background: var(--win-3); border-bottom: 1px solid var(--line); display: flex; align-items: center; gap: 10px; padding: 0 14px; font-weight: 600; font-size: 13px; }
+.titlebar .dots { display: flex; gap: 6px; } .titlebar .dots span { width: 11px; height: 11px; border-radius: 50%; background: var(--line); }
+.titlebar .right { margin-left: auto; font-weight: 500; color: var(--muted); }
+.wbody { padding: 22px 26px 26px; display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.side { flex: 0 0 300px; display: flex; flex-direction: column; gap: 18px; position: sticky; top: calc(24px + env(safe-area-inset-top, 0px)); }
+
+.notepad { background: var(--paper); color: var(--paper-ink); border-radius: 4px; box-shadow: 0 12px 30px rgba(0,0,0,.3); padding: 18px 22px 22px; transform: rotate(1deg); font-family: var(--font-hand); background-image: repeating-linear-gradient(var(--paper) 0, var(--paper) 29px, var(--paper-rule) 29px, var(--paper-rule) 30px); }
+.notepad h2 { font-size: 30px; line-height: 30px; margin-bottom: 4px; font-weight: 700; }
+.notepad ul { margin: 0; padding-left: 0; list-style: none; font-size: 23px; line-height: 30px; }
+.notepad li { display: flex; gap: 8px; } .notepad li::before { content: "○"; font-size: 18px; }
+.notepad li.done { text-decoration: line-through; opacity: .6; } .notepad li.done::before { content: "✓"; }
+.notepad li.now { font-weight: 700; } .notepad li.now::before { content: "→"; }
+.clockcard { background: var(--win); border-radius: 10px; box-shadow: var(--shadow); padding: 14px 16px; display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; align-items: baseline; }
+.clockcard .big { font-family: var(--font-mono); font-size: 24px; font-weight: 500; grid-column: 1 / -1; white-space: nowrap; }
+.clockcard .late { grid-column: 1 / -1; color: #B42318; font-weight: 600; }
+
+.taskbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; background: var(--bar); color: var(--bar-fg); padding-bottom: env(safe-area-inset-bottom, 0px); }
+.taskbar-inner { display: flex; align-items: center; gap: 4px; min-height: 56px; padding-left: max(12px, env(safe-area-inset-left, 0px)); padding-right: max(12px, env(safe-area-inset-right, 0px)); overflow-x: auto; }
+.app { position: relative; display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 12px; border-radius: 8px; border: 0; background: transparent; color: var(--bar-fg); font-size: 13px; white-space: nowrap; flex: none; }
+.app[aria-current="page"] { background: rgba(255,255,255,.16); font-weight: 600; }
+.app .ic { width: 26px; height: 26px; border-radius: 7px; display: grid; place-items: center; font-size: 13px; font-weight: 700; color: #FFFFFF; }
+.app .badge { position: absolute; top: 4px; left: 28px; min-width: 18px; height: 18px; border-radius: 9px; background: #C2412D; color: #FFFFFF; font-size: 11px; display: grid; place-items: center; padding: 0 4px; }
+.taskbar .tray { margin-left: auto; display: flex; gap: 10px; align-items: center; flex: none; padding-left: 12px; font-size: 13px; }
+.trayb { min-height: 36px; padding: 0 10px; border-radius: 6px; border: 1px solid rgba(255,255,255,.22); background: transparent; color: var(--bar-fg); }
+
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 16px; border-radius: 8px; border: 1px solid var(--line); background: var(--win); color: var(--fg); font-weight: 500; text-decoration: none; }
+.btn:hover { background: var(--win-2); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
+.btn.primary:hover { filter: brightness(1.07); }
+.btn:disabled { opacity: .5; cursor: not-allowed; }
+.btn.sm { min-height: 36px; padding: 0 12px; font-size: 13px; }
+.row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.note { border-radius: 8px; padding: 12px 14px; font-size: 14px; border: 1px solid var(--line); background: var(--win-2); }
+.note.good { background: var(--good-soft); border-color: var(--good); }
+.note.warn { background: var(--warn-soft); border-color: var(--warn); color: var(--fg); }
+.note.bad { background: var(--bad-soft); border-color: var(--bad); }
+.eyebrow { font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.locked { border: 1px dashed var(--line); border-radius: 10px; padding: 28px; text-align: center; color: var(--muted); }
+
+/* mail */
+.mail { display: grid; grid-template-columns: 320px minmax(0, 1fr); min-height: 560px; }
+.mlist { border-right: 1px solid var(--line-2); display: flex; flex-direction: column; }
+.mitem { text-align: left; border: 0; border-bottom: 1px solid var(--line-2); border-left: 3px solid transparent; background: transparent; padding: 12px 14px; display: flex; flex-direction: column; gap: 2px; color: var(--fg); }
+.mitem[aria-current="true"] { background: var(--accent-soft); border-left-color: var(--accent); }
+.mitem .from { display: flex; justify-content: space-between; gap: 8px; }
+.mitem.unread .from b, .mitem.unread .subj { font-weight: 700; }
+.mitem .subj { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mitem .prev { font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mread { padding: 24px 28px; display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.mread p { margin: 0; max-width: 64ch; }
+.who { display: flex; gap: 12px; align-items: center; }
+.av { width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 13px; color: #FFFFFF; flex: none; }
+
+/* forms */
+fieldset { border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; margin: 0; min-width: 0; }
+legend { font-weight: 600; font-size: 14px; padding: 0 6px; }
+.checks { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px; }
+.checks label { display: flex; gap: 8px; align-items: center; min-height: 40px; padding: 0 10px; border: 1px solid var(--line); border-radius: 8px; }
+.checks label:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); }
+input[type=checkbox], input[type=radio] { width: 18px; height: 18px; accent-color: var(--accent); flex: none; }
+select, input[type=text], input[type=number], textarea { background: var(--win); border: 1px solid var(--line); border-radius: 8px; min-height: 40px; padding: 0 10px; }
+textarea { padding: 10px; min-height: 90px; width: 100%; resize: vertical; }
+.opt { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; cursor: pointer; }
+.opt:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); }
+.opt input { margin-top: 3px; }
+
+/* line list */
+.toolbar { display: flex; gap: 8px 14px; flex-wrap: wrap; align-items: flex-end; padding: 12px 14px; border-bottom: 1px solid var(--line-2); background: var(--win-2); }
+.toolbar label { display: flex; flex-direction: column; gap: 2px; font-size: 12px; font-weight: 600; color: var(--muted); }
+.toolbar select { min-height: 34px; font-weight: 400; color: var(--fg); }
+.count { margin-left: auto; font-family: var(--font-mono); font-size: 14px; }
+.tablewrap { overflow: auto; max-height: 62vh; }
+table.ll { border-collapse: collapse; font-family: var(--font-mono); font-size: 13px; width: 100%; font-variant-numeric: tabular-nums; }
+.ll th { position: sticky; top: 0; background: var(--win-3); font-family: var(--font-ui); font-size: 12px; font-weight: 600; text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; z-index: 1; }
+.ll td { padding: 5px 8px; border-bottom: 1px solid var(--line-2); white-space: nowrap; }
+.ll tr:nth-child(even) td { background: var(--win-2); }
+.ll td.y { color: var(--bad); font-weight: 600; }
+.ll td.case { color: var(--bad); font-weight: 700; }
+.ll tr.new td { background: var(--warn-soft); }
+
+/* graph paper */
+.paper { background-color: var(--graph); background-image: linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px), linear-gradient(var(--grid-2) 1px, transparent 1px), linear-gradient(90deg, var(--grid-2) 1px, transparent 1px); background-size: 120px 120px, 120px 120px, 24px 24px, 24px 24px; border-radius: 4px; padding: 20px; overflow-x: auto; }
+.plot { display: flex; align-items: flex-end; gap: 0; border-left: 2px solid var(--fg); border-bottom: 2px solid var(--fg); min-width: 640px; height: 384px; }
+.bin { width: 48px; flex: none; display: flex; flex-direction: column-reverse; align-items: center; height: 100%; }
+.sq { width: 22px; height: 24px; background: var(--accent); border: 1px solid var(--graph); flex: none; }
+.xaxis { display: flex; min-width: 640px; padding-left: 2px; }
+.xaxis span { width: 48px; flex: none; font-family: var(--font-hand); font-size: 18px; text-align: left; }
+.steppers { display: flex; min-width: 640px; padding-left: 2px; }
+.stepper { width: 48px; flex: none; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.stepper button { width: 40px; height: 30px; border-radius: 6px; border: 1px solid var(--line); background: var(--win); font-weight: 700; }
+.stepper output { font-family: var(--font-mono); font-size: 13px; }
+
+/* tables */
+.foods { display: grid; gap: 12px; }
+.food { border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.food > summary { list-style: none; display: flex; gap: 10px; align-items: center; padding: 12px 14px; cursor: pointer; font-weight: 600; min-height: 48px; }
+.food > summary::-webkit-details-marker { display: none; }
+.food[open] > summary { border-bottom: 1px solid var(--line-2); background: var(--win-2); }
+.pill { margin-left: auto; font-size: 12px; font-weight: 600; padding: 3px 10px; border-radius: 999px; background: var(--win-3); color: var(--muted); }
+.pill.good { background: var(--good-soft); color: var(--good); } .pill.warn { background: var(--warn-soft); color: var(--warn-ink); }
+.fbody { padding: 14px; display: flex; flex-wrap: wrap; gap: 18px; align-items: flex-start; }
+.two { display: grid; grid-template-columns: 90px repeat(2, 84px); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; font-size: 13px; }
+.two > * { padding: 6px; border-bottom: 1px solid var(--line-2); display: flex; align-items: center; }
+.two .h { background: var(--win-2); font-weight: 600; justify-content: center; }
+.two input { width: 100%; min-height: 36px; text-align: center; font-family: var(--font-mono); }
+.mrow { display: grid; grid-template-columns: repeat(3, minmax(110px, 1fr)); gap: 10px; flex: 1 1 360px; }
+.mrow label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 600; color: var(--muted); }
+.mrow input { width: 100%; font-family: var(--font-mono); font-size: 15px; color: var(--fg); }
+input.ok { border: 1.5px solid var(--good); background: var(--good-soft); }
+input.err { border: 1.5px solid var(--warn); background: var(--warn-soft); }
+
+/* phone call */
+.call { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); min-height: 520px; }
+.callhead { background: #2F6358; color: #FFFFFF; padding: 16px 20px; display: flex; gap: 12px; align-items: center; }
+.bubbles { padding: 18px 20px; display: flex; flex-direction: column; gap: 10px; background: var(--win-2); }
+.b { max-width: 82%; padding: 10px 14px; border-radius: 14px; font-size: 14px; line-height: 1.45; }
+.b.them { background: var(--win); border: 1px solid var(--line); border-bottom-left-radius: 4px; }
+.b.me { align-self: flex-end; background: var(--accent); color: var(--accent-ink); border-bottom-right-radius: 4px; }
+.asks { padding: 18px 20px; display: flex; flex-direction: column; gap: 10px; border-left: 1px solid var(--line-2); }
+.ask { text-align: left; min-height: 48px; padding: 10px 14px; border-radius: 10px; border: 1px solid var(--line); background: var(--win); }
+.ask:hover { border-color: var(--accent); }
+
+/* lab */
+.labband { background: #7A2E22; color: #FFFFFF; padding: 12px 20px; display: flex; gap: 12px; flex-wrap: wrap; font-weight: 700; letter-spacing: .03em; }
+table.lab { border-collapse: collapse; width: 100%; font-size: 14px; }
+.lab th { text-align: left; padding: 8px 10px; font-size: 12px; color: var(--muted); background: var(--win-2); border-bottom: 1px solid var(--line); }
+.lab td { padding: 8px 10px; border-bottom: 1px solid var(--line-2); }
+
+/* calculator */
+.calc { position: fixed; right: max(16px, env(safe-area-inset-right, 0px)); bottom: calc(72px + env(safe-area-inset-bottom, 0px)); width: 320px; max-width: calc(100vw - 32px); background: #0E1A24; color: #E6ECF1; border-radius: 12px; box-shadow: var(--shadow); padding: 14px; z-index: 30; display: flex; flex-direction: column; gap: 10px; }
+[hidden] { display: none !important; }
+.calc input { background: #16242F; border: 1px solid #2B3B48; color: #FFFFFF; font-family: var(--font-mono); font-size: 18px; min-height: 46px; width: 100%; }
+.calc output { font-family: var(--font-mono); font-size: 28px; min-height: 36px; }
+.calc .keys { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.calc .keys button { min-height: 44px; border-radius: 8px; border: 0; background: #1E2E3A; color: #FFFFFF; font-family: var(--font-mono); font-size: 16px; }
+.calc .keys button.op { background: #2B4257; }
+
+/* debrief */
+.folder { background: var(--manila); border-radius: 0 10px 10px 10px; padding: 26px 28px; position: relative; color: var(--fg); }
+.folder { --muted: var(--folder-muted); }
+.stamp { display: inline-block; font-family: var(--font-mono); font-weight: 600; letter-spacing: .16em; color: var(--stamp); border: 3px solid var(--stamp); padding: 4px 14px; border-radius: 4px; transform: rotate(-6deg); }
+.skill { display: grid; grid-template-columns: minmax(0, 1fr) 140px 56px; gap: 12px; align-items: center; min-height: 40px; border-bottom: 1px solid var(--line-2); }
+.skill .bar { height: 8px; border-radius: 4px; background: var(--win-3); overflow: hidden; } .skill .bar i { display: block; height: 100%; background: var(--accent); }
+
+.toast { position: fixed; left: 50%; transform: translateX(-50%); top: calc(16px + env(safe-area-inset-top, 0px)); background: var(--fg); color: var(--win); padding: 10px 16px; border-radius: 999px; font-size: 14px; z-index: 40; box-shadow: var(--shadow); max-width: calc(100vw - 32px); text-align: center; }
+
+@media (max-width: 900px) {
+  .side { display: none; }
+  .stage { padding-top: 12px; padding-bottom: calc(var(--barh) + 28px); }
+  .mail { grid-template-columns: minmax(0, 1fr); }
+  /* Phones: the inbox is part of the page, not a small box that scrolls on its own, so every message and the bottom of the open one can be reached with ordinary page swipes. */
+  .mlist { border-right: 0; border-bottom: 1px solid var(--line-2); }
+  /* While typing on a phone, the on-screen keyboard pushes the taskbar up over the field: hide it until the field loses focus. */
+  body:has(input[type=text]:focus, input[type=number]:focus, textarea:focus) .taskbar { display: none; }
+  .call { grid-template-columns: minmax(0, 1fr); }
+  .asks { border-left: 0; border-top: 1px solid var(--line-2); }
+  .wbody { padding: 16px; }
+  .mread { padding: 16px; }
+  .taskbar .tray .clk { display: none; }
+}
+.mobile-notes { background: var(--win); color: var(--fg); border-radius: 10px; box-shadow: var(--shadow); padding: 10px 14px; }
+.mn-top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+.mn-time { font-size: 20px; font-weight: 600; }
+.mn-late { color: #B42318; font-weight: 600; }
+.mn-list { margin-top: 6px; border-top: 1px solid var(--line-2); padding-top: 6px; }
+.mn-list > summary { cursor: pointer; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; min-height: 36px; align-items: center; font-size: 14px; }
+.mn-body { display: flex; flex-direction: column; gap: 10px; padding-top: 8px; }
+.mn-body .notepad { transform: none; box-shadow: none; }
+.wholine { color: inherit; } .side .wholine { color: var(--bar-fg); }
+.linkbtn { background: none; border: 0; padding: 0; color: inherit; text-decoration: underline; font: inherit; cursor: pointer; }
+.opt:focus-visible, summary:focus-visible, .btn:focus-visible, .ask:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; box-shadow: 0 0 0 5px var(--accent-soft); }
+.taskbar :focus-visible, .side :focus-visible { outline: 3px solid #FFD166; outline-offset: 2px; box-shadow: none; }
+.mobile-notes { display: none; }
+@media (max-width: 900px) { .mobile-notes { display: block; } .stage { flex-direction: column; align-items: stretch; gap: 12px; } }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.wtitle:focus { outline: none; } .wtitle:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.note:focus { outline: none; } .note:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.arcards { display: none; }
+.arcard { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; display: grid; gap: 4px; }
+.arl { display: flex; justify-content: space-between; gap: 10px; font-size: 14px; }
+@media (max-width: 640px) { .arcards { display: grid; gap: 8px; } .artable { display: none; } }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+</style>
+
+<div class="desk">
+  <div class="stage">
+    <section class="mobile-notes" id="mnotes" aria-label="Case clock and to-do list"></section>
+    <main class="window" id="win"></main>
+    <aside class="side" id="side" aria-label="Your notepad and the case clock"></aside>
+  </div>
+  <nav class="taskbar" aria-label="Apps"><div class="taskbar-inner" id="bar"></div></nav>
+</div>
+<div class="calc" id="calc" hidden></div>
+<div class="toast" id="toast" role="status" hidden></div>
+<div class="sr-only" id="sr" aria-live="polite"></div>
+<style>
+/* Index Case: shared styles added Nov 30 (inbox, spreadsheet line list, tips, symptom rows, phone fixes).
+   build.sh puts this after each case's head, so these rules win over the older ones. */
+
+/* ---------- mail: tabs, tags, and the phone inbox ---------- */
+.mtabs { display: flex; gap: 6px; padding: 10px 12px; border-bottom: 1px solid var(--line-2); background: var(--win-2); flex-wrap: wrap; }
+.mtab { min-height: 34px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--win); color: var(--fg); font-size: 13px; }
+.mtab[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
+.mtags { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 4px; }
+.mtag { font-size: 11px; font-weight: 600; letter-spacing: .02em; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); background: var(--win); }
+.mtag.need { color: var(--fg); border-color: var(--warn); background: var(--warn-soft); }
+.mtag.done { color: var(--fg); border-color: var(--good); background: var(--good-soft); }
+.mitem .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); margin-right: 6px; vertical-align: middle; }
+.mempty { margin: 0; padding: 18px 14px; color: var(--muted); font-size: 14px; }
+.mback { display: none; align-self: flex-start; align-items: center; gap: 6px; min-height: 40px; padding: 0 14px 0 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--win); color: var(--fg); font-weight: 600; }
+.mread > .mtags { margin-top: -4px; }
+@media (max-width: 900px) {
+  .mail { min-height: 0; }
+  .mail.reading .mlist { display: none; }
+  .mail:not(.reading) .mread { display: none; }
+  .mback { display: inline-flex; }
+  .mitem { padding: 14px 16px; }
+}
+
+/* ---------- the spreadsheet line list ---------- */
+.sheet { display: flex; flex-direction: column; min-width: 0; }
+.fxbar { display: flex; align-items: center; gap: 8px; padding: 10px 12px 4px; background: var(--win-2); }
+.namebox { flex: none; min-width: 64px; max-width: 120px; padding: 0 8px; min-height: 36px; display: inline-flex; align-items: center; border: 1px solid var(--line); border-radius: 6px; background: var(--win); font-size: 13px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.fxlab { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; }
+.fxlab::before { content: "fx"; font-style: italic; font-weight: 600; color: var(--muted); margin-right: 6px; }
+.fxlab input { width: 100%; min-height: 36px; font-size: 14px; }
+.fxout { padding: 2px 12px 8px; background: var(--win-2); font-size: 14px; min-height: 26px; }
+.fxerr { color: var(--bad); }
+.fxhelp { padding: 0 12px 8px; background: var(--win-2); }
+.fxhelp summary { cursor: pointer; font-size: 13px; color: var(--muted); min-height: 32px; display: flex; align-items: center; }
+.fxhelp code, .kept code { font-family: var(--font-mono); font-size: 12px; background: var(--win); border: 1px solid var(--line-2); border-radius: 4px; padding: 0 4px; word-break: break-all; }
+.kept { padding: 8px 12px; background: var(--win-2); border-top: 1px solid var(--line-2); }
+.kept ul { margin: 4px 0 0; padding-left: 18px; display: grid; gap: 4px; font-size: 13px; }
+.shtools { align-items: center; min-height: 0; }
+.shtools:empty { display: none; }
+.shcheck { flex-direction: row !important; align-items: center; gap: 6px !important; min-height: 34px; font-size: 13px !important; color: var(--fg) !important; }
+.shchip { min-height: 30px; padding: 0 10px; border-radius: 999px; border: 1px solid var(--accent); background: var(--accent-soft); color: var(--fg); font-size: 13px; }
+.shmenu { margin: 10px 12px; padding: 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--win); display: grid; gap: 10px; box-shadow: var(--shadow); font-size: 14px; }
+.sheetwrap { max-height: 62vh; }
+table.ll th { padding: 0; vertical-align: bottom; }
+table.ll th::before { content: attr(data-col); display: block; font-family: var(--font-mono); font-size: 10px; font-weight: 500; color: var(--muted); text-align: center; padding-top: 3px; }
+.thw { display: flex; align-items: center; }
+.shh { border: 0; background: transparent; color: inherit; font: inherit; font-weight: 600; padding: 4px 4px 6px 8px; min-height: 30px; text-align: left; white-space: nowrap; cursor: pointer; }
+.shh::after { content: ""; display: inline-block; width: 0; margin-left: 4px; }
+th[aria-sort="ascending"] .shh::after { content: "▲"; font-size: 9px; width: auto; }
+th[aria-sort="descending"] .shh::after { content: "▼"; font-size: 9px; width: auto; }
+.shf { border: 0; background: transparent; width: 24px; min-height: 30px; padding: 0; color: var(--muted); cursor: pointer; flex: none; }
+.shf::before { content: "⏷"; font-size: 12px; }
+th.filtered .shf { color: var(--accent); }
+th.filtered .shf::before { content: "⏷"; font-weight: 700; }
+.shh:focus-visible, .shf:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+table.ll td { background: var(--win); }
+table.ll tr:nth-child(even) td { background: var(--win-2); }
+table.ll tr.new td { background: var(--warn-soft); }
+table.ll .fz { position: sticky; z-index: 1; overflow: hidden; text-overflow: ellipsis; }
+table.ll th.fz { z-index: 3; }
+table.ll td.fz { box-shadow: inset -1px 0 0 var(--line-2); }
+table.ll tr.sel td { background: var(--accent-soft); }
+table.ll td.cur { outline: 2px solid var(--accent); outline-offset: -2px; }
+table.ll tbody tr { cursor: pointer; }
+.shstatus { display: flex; flex-wrap: wrap; gap: 4px 16px; padding: 8px 12px; border-top: 1px solid var(--line-2); background: var(--win-3); }
+.shstatus .count { margin-left: 0; font-size: 13px; }
+@media (max-width: 900px) {
+  .sheetwrap { max-height: max(320px, calc(100dvh - var(--barh) - 150px)); }
+  .fxbar { flex-wrap: wrap; }
+  .namebox { min-width: 52px; }
+}
+
+/* ---------- tips and the practice offer ---------- */
+.tip { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: flex-end; justify-content: space-between; margin: 12px 14px 0; padding: 12px 14px; border-radius: 10px; border: 1px solid var(--accent); background: var(--accent-soft); color: var(--fg); }
+.tip > div:first-child { flex: 1 1 280px; }
+.tip p { margin: 4px 0 0; font-size: 14px; max-width: 70ch; }
+.tip:focus { outline: none; } .tip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.tourstart { max-width: 760px; display: grid; gap: 10px; }
+.note.practice { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
+.note.practice .btn { margin-left: auto; }
+.tipswitch { display: flex; align-items: center; gap: 8px; font-size: 14px; min-height: 40px; }
+
+/* ---------- case definition: one row per sign ---------- */
+.defrows { display: grid; gap: 6px; }
+.defrow { display: grid; grid-template-columns: minmax(140px, 1fr) auto; gap: 6px 12px; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--line-2); }
+.defname { font-weight: 500; }
+.segs { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.seg { position: relative; display: inline-flex; align-items: center; min-height: 38px; padding: 0 12px; font-size: 13px; cursor: pointer; border-left: 1px solid var(--line); background: var(--win); }
+.seg:first-child { border-left: 0; }
+.seg input { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; }
+.seg.on, .seg:has(input:checked) { background: var(--accent); color: var(--accent-ink); font-weight: 600; }
+.seg:has(input:focus-visible) { outline: 3px solid var(--accent); outline-offset: -3px; box-shadow: inset 0 0 0 5px var(--win); }
+.seg:has(input:disabled) { cursor: not-allowed; opacity: .75; }
+@media (max-width: 560px) { .defrow { grid-template-columns: 1fr; } .segs { width: 100%; } .seg { flex: 1 1 0; justify-content: center; padding: 0 6px; text-align: center; } }
+
+/* ---------- to-do list: tap a step to open its app ---------- */
+.npgo { background: none; border: 0; padding: 0; margin: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+.mn-go { margin-top: 8px; }
+
+/* ---------- phones: stacked lab tables, attack-rate rows, review scores, notes ---------- */
+@media (max-width: 640px) {
+  table.lab.stack thead { display: none; }
+  table.lab.stack, table.lab.stack tbody { display: block; }
+  table.lab.stack tr { display: block; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; margin-bottom: 8px; background: var(--win); }
+  table.lab.stack td { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 3px 0; border: 0; text-align: right; background: none; }
+  table.lab.stack td > .v { min-width: 0; }
+  table.lab.stack td::before { content: attr(data-label); flex: none; text-align: left; color: var(--muted); font-size: 13px; font-family: var(--font-ui); font-weight: 500; }
+  .skill { grid-template-columns: minmax(0, 1fr) 56px; grid-template-areas: "n s" "b b"; padding: 6px 0; }
+  .skill > :first-child { grid-area: n; } .skill .bar { grid-area: b; } .skill > :last-child { grid-area: s; text-align: right; }
+}
+details.arcard { padding: 0; }
+details.arcard > summary { list-style: none; display: flex; justify-content: space-between; gap: 10px; align-items: center; min-height: 46px; padding: 10px 12px; cursor: pointer; }
+details.arcard > summary::-webkit-details-marker { display: none; }
+details.arcard > summary::after { content: "Show"; font-size: 12px; color: var(--muted); }
+details.arcard[open] > summary::after { content: "Hide"; }
+details.arcard > summary .mono { margin-left: auto; }
+details.arcard > .arl { padding: 0 12px 8px; }
+.toast { top: auto; bottom: calc(var(--barh) + 14px); }
+
+/* Hand-check inputs: no tall blank gap under them, and they wrap on phones. */
+.food .mrow { flex: none; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); }
+</style>
+<script>
+/* Index Case engine: dataset construction + epidemiologic statistics.
+   Pure functions, no DOM. Loaded in the browser and in Node tests. */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory();
+  else root.IC = factory();
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+
+  // ---------- deterministic PRNG (mulberry32) ----------
+  function prng(seed) {
+    let t = seed >>> 0;
+    return function () {
+      t = (t + 0x6D2B79F5) >>> 0;
+      let r = Math.imul(t ^ (t >>> 15), 1 | t);
+      r = (r + Math.imul(r ^ (r >>> 7), 61 | r)) ^ r;
+      return ((r ^ (r >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  function hashSeed(str) {
+    let h = 2166136261;
+    for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); }
+    return h >>> 0;
+  }
+  // Box-Muller normal
+  function normal(rand) {
+    let u = 0, v = 0;
+    while (u === 0) u = rand();
+    while (v === 0) v = rand();
+    return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
+  }
+  function shuffle(arr, rand) {
+    for (let i = arr.length - 1; i > 0; i--) {
+      const j = Math.floor(rand() * (i + 1));
+      [arr[i], arr[j]] = [arr[j], arr[i]];
+    }
+    return arr;
+  }
+
+  // ---------- names ----------
+  const FIRST = ['Avery','Jordan','Mia','Ethan','Sofia','Liam','Olivia','Noah','Emma','Mason','Ava','Lucas','Isabella','Logan','Harper','Jackson','Evelyn','Aiden','Abigail','Caleb','Ella','Owen','Chloe','Wyatt','Lily','Carter','Zoe','Luke','Nora','Levi','Riley','Henry','Grace','Eli','Hannah','Isaac','Layla','Jack','Aria','Julian','Scarlett','Gabriel','Penelope','Lincoln','Stella','Hudson','Violet','Micah','Addison','Josiah','Natalie','Grayson','Savannah','Dominic','Brooklyn','Ezra','Leah','Adrian','Audrey','Colton','Claire','Xavier','Skylar','Nathan','Bella','Tyler','Paisley','Ian','Kennedy','Brandon','Aubrey','Connor','Peyton','Jaxon','Madison','Cole','Elena','Blake','Ruby','Dylan','Sadie','Maya','Marcus','Jade','Derek','Tessa','Troy','Renee','Vince','Holly','Kurt','Gina','Pete','Dana','Rick','Lorena','Hal','Beth','Raj','Priya','Omar','Keisha','Andre','Tamara','Shawn','Monique','Terrence','Yolanda','Greg','Patrice','Doug','Carla','Wes','Felicia','Ron','Denise','Chad','Megan','Travis','Erin'];
+  const LAST = ['Nguyen','Patel','Johnson','Williams','Brown','Jones','Garcia','Miller','Davis','Rodriguez','Martinez','Hernandez','Lopez','Gonzalez','Wilson','Anderson','Thomas','Taylor','Moore','Jackson','Martin','Lee','Perez','Thompson','White','Harris','Sanchez','Clark','Ramirez','Lewis','Robinson','Walker','Young','Allen','King','Wright','Scott','Torres','Hill','Flores','Green','Adams','Nelson','Baker','Hall','Rivera','Campbell','Mitchell','Carter','Roberts','Okafor','Kim','Chen','Singh','Reyes','Morales','Ortiz','Castillo','Pham','Tran'];
+
+  // ---------- The Banquet dataset ----------
+  // Fixed by construction so the canonical numbers are stable:
+  //   potato salad: 60 ate (40 ill) / 60 did not (6 ill)  -> RR 6.67
+  //   coleslaw confounded by potato salad: crude RR 1.67, stratum RRs ~1
+  //   chicken, hot dogs, brownies, lemonade: null exposures
+  //   46 case-definition cases = 45 truly infected + 1 false positive; 1 infected missed (no diarrhea)
+  const MEAL_HOUR = 18; // Saturday 6:00 pm = t0
+  function buildBanquet(seedStr) {
+    const rand = prng(hashSeed(seedStr || 'banquet-2026'));
+    // cells: [potato, slaw, n, ill]. The default seed keeps the canonical numbers used in the documentation;
+    // any other seed draws ill counts from bands and keeps only draws where the lesson holds
+    // (potato RR >= 4.5, coleslaw confounded: both stratum RRs in 0.6 to 1.6, crude coleslaw RR >= 1.3).
+    let cells = [
+      { ps: 1, cs: 1, n: 35, ill: 23 },
+      { ps: 1, cs: 0, n: 25, ill: 17 },
+      { ps: 0, cs: 1, n: 15, ill: 2 },
+      { ps: 0, cs: 0, n: 45, ill: 4 }
+    ];
+    if (seedStr && seedStr !== 'banquet-2026') {
+      for (let tries = 0; tries < 500; tries++) {
+        const A = 20 + Math.floor(rand() * 7), B = 14 + Math.floor(rand() * 6), Cc = 1 + Math.floor(rand() * 3), D = 3 + Math.floor(rand() * 4);
+        const rrPlus = (A / 35) / (B / 25), rrMinus = (Cc / 15) / (D / 45);
+        const potato = ((A + B) / 60) / ((Cc + D) / 60);
+        const slawCrude = ((A + Cc) / 50) / ((B + D) / 70);
+        if (potato >= 4.5 && rrPlus >= 0.6 && rrPlus <= 1.6 && rrMinus >= 0.6 && rrMinus <= 1.6 && slawCrude >= 1.3) { cells = [{ ps: 1, cs: 1, n: 35, ill: A }, { ps: 1, cs: 0, n: 25, ill: B }, { ps: 0, cs: 1, n: 15, ill: Cc }, { ps: 0, cs: 0, n: 45, ill: D }]; break; }
+      }
+    }
+    const people = [];
+    let id = 0;
+    cells.forEach(c => {
+      for (let i = 0; i < c.n; i++) {
+        people.push({ id: ++id, potato: c.ps, slaw: c.cs, infected: i < c.ill ? 1 : 0 });
+      }
+    });
+    // Garcia family: 4 infected potato-salad eaters, missing from the first survey round
+    const garciaIds = [];
+    let gCount = 0;
+    for (const p of people) {
+      if (p.potato && p.infected && gCount < 4) { p.garcia = 1; garciaIds.push(p.id); gCount++; }
+    }
+    // Null exposures distributed independently of illness, by fixed fractions
+    function assignFraction(key, illFrac, wellFrac) {
+      const ill = people.filter(p => p.infected), well = people.filter(p => !p.infected);
+      shuffle(ill, rand); shuffle(well, rand);
+      ill.forEach((p, i) => p[key] = i < Math.round(illFrac * ill.length) ? 1 : 0);
+      well.forEach((p, i) => p[key] = i < Math.round(wellFrac * well.length) ? 1 : 0);
+    }
+    assignFraction('chicken', 35 / 46, 55 / 74);
+    assignFraction('hotdog', 28 / 46, 44 / 74);
+    assignFraction('brownie', 30 / 46, 50 / 74);
+    assignFraction('lemonade', 40 / 46, 62 / 74);
+
+    // Demographics: players (8-13), parents (30-52), coaches/volunteers (19-64)
+    const roles = [];
+    for (let i = 0; i < 62; i++) roles.push('player');
+    for (let i = 0; i < 48; i++) roles.push('parent');
+    for (let i = 0; i < 10; i++) roles.push(i < 4 ? 'coach' : 'volunteer');
+    shuffle(roles, rand);
+    const firsts = shuffle(FIRST.slice(), rand);
+    people.forEach((p, i) => {
+      p.role = roles[i];
+      p.age = p.role === 'player' ? 8 + Math.floor(rand() * 6)
+            : p.role === 'parent' ? 30 + Math.floor(rand() * 23)
+            : 19 + Math.floor(rand() * 46);
+      p.sex = rand() < 0.5 ? 'F' : 'M';
+      p.first = firsts[i % firsts.length];
+      p.last = p.garcia ? 'Garcia' : LAST[(i * 7 + Math.floor(rand() * 5)) % LAST.length];
+      if (!p.garcia && p.last === 'Garcia') p.last = 'Okafor';
+    });
+    // Symptoms + onset
+    people.forEach(p => {
+      p.sym = { diarrhea: 0, cramps: 0, fever: 0, nausea: 0, vomiting: 0, headache: 0, bloody: 0 };
+      p.onset = null; // hours after the meal
+    });
+    const infected = people.filter(p => p.infected);
+    infected.forEach((p, i) => {
+      p.sym.diarrhea = 1;
+      p.sym.cramps = rand() < 0.85 ? 1 : 0;
+      p.sym.fever = rand() < 0.7 ? 1 : 0;
+      p.sym.nausea = rand() < 0.5 ? 1 : 0;
+      p.sym.vomiting = rand() < 0.3 ? 1 : 0;
+      p.sym.headache = rand() < 0.25 ? 1 : 0;
+      p.sym.bloody = rand() < 0.05 ? 1 : 0;
+      if (!p.sym.cramps && !p.sym.fever && !p.sym.nausea && !p.sym.vomiting && !p.sym.headache) p.sym.cramps = 1;
+      // log-normal onset, median ~22 h
+      let h = Math.exp(Math.log(22) + 0.35 * normal(rand));
+      h = Math.max(9, Math.min(66, h));
+      p.onset = Math.round(h);
+    });
+    // One infected person with an atypical picture: no diarrhea (missed by the standard definition)
+    const atyp = infected.find(p => p.potato && !p.garcia);
+    atyp.sym = { diarrhea: 0, cramps: 1, fever: 1, nausea: 1, vomiting: 1, headache: 0, bloody: 0 };
+    atyp.onset = 20;
+    atyp.atypical = 1;
+    // Non-infected noise
+    const well = shuffle(people.filter(p => !p.infected), rand);
+    // false positive: meets the definition but was not infected; same exposure cell as the atypical case so the food tables stay exact
+    const fp = well.find(p => p.potato && p.slaw === atyp.slaw);
+    fp.sym.diarrhea = 1; fp.sym.cramps = 1; fp.onset = 40; fp.falsePositive = 1;
+    const others = well.filter(p => p !== fp);
+    // 3 headache only, 2 nausea only, 1 diarrhea only at 80 h, 1 diarrhea+nausea at 96 h
+    others[0].sym.headache = 1; others[0].onset = 14;
+    others[1].sym.headache = 1; others[1].onset = 30;
+    others[2].sym.headache = 1; others[2].onset = 50;
+    others[3].sym.nausea = 1; others[3].onset = 8;
+    others[4].sym.nausea = 1; others[4].onset = 26;
+    others[5].sym.diarrhea = 1; others[5].onset = 80;
+    others[6].sym.diarrhea = 1; others[6].sym.nausea = 1; others[6].onset = 96;
+    people.forEach(p => { p.anySymptom = Object.values(p.sym).some(Boolean) ? 1 : 0; });
+    // Stool samples: 8 infected cases had a specimen collected at the clinic; results arrive later in the game
+    const sampled = infected.filter(p => p.sym.diarrhea && !p.garcia).slice(0, 8);
+    sampled.forEach(p => p.stool = 'Salmonella Enteritidis');
+    // Clinic patients: the first 9 reports (earliest onsets who sought care)
+    const sorted = infected.filter(p => !p.garcia).sort((a, b) => a.onset - b.onset);
+    sorted.slice(0, 9).forEach(p => p.clinic = 1);
+    return { people, garciaIds, mealHour: MEAL_HOUR };
+  }
+
+  // ---------- case definition ----------
+  const SYMPTOM_LABELS = { diarrhea: 'Diarrhea', cramps: 'Abdominal cramps', fever: 'Fever', nausea: 'Nausea', vomiting: 'Vomiting', headache: 'Headache', bloody: 'Bloody stool' };
+  /* def = { required: ['diarrhea'], anyOf: ['cramps','fever',...], minAnyOf: 1, windowHours: 72 }
+     A person is a case if: attended (always true here), every `required` symptom present,
+     at least `minAnyOf` of `anyOf` present, onset within [0, windowHours]. */
+  function isCase(p, def) {
+    if (!p.onset && p.onset !== 0) return false;
+    if (p.onset < 0) return false; // onset before the exposure cannot meet a definition anchored to it
+    if (p.onset > def.windowHours) return false;
+    for (const s of def.required) if (!p.sym[s]) return false;
+    if (def.anyOf.length && def.minAnyOf > 0) {
+      const n = def.anyOf.reduce((k, s) => k + (p.sym[s] ? 1 : 0), 0);
+      if (n < def.minAnyOf) return false;
+    }
+    return true;
+  }
+  function applyDefinition(people, def) {
+    let tp = 0, fp = 0, fn = 0, tn = 0;
+    people.forEach(p => {
+      const c = isCase(p, def);
+      p.isCase = c ? 1 : 0;
+      if (c && p.infected) tp++; else if (c && !p.infected) fp++; else if (!c && p.infected) fn++; else tn++;
+    });
+    return { tp, fp, fn, tn, sensitivity: tp / (tp + fn), specificity: tn / (tn + fp), cases: tp + fp };
+  }
+  const STANDARD_DEF = { required: ['diarrhea'], anyOf: ['cramps', 'fever', 'nausea', 'vomiting', 'headache', 'bloody'], minAnyOf: 1, windowHours: 72 };
+
+  // ---------- statistics ----------
+  function twoByTwo(people, key) {
+    let a = 0, b = 0, c = 0, d = 0;
+    people.forEach(p => {
+      if (p[key]) { if (p.isCase) a++; else b++; }
+      else { if (p.isCase) c++; else d++; }
+    });
+    return { a, b, c, d };
+  }
+  // Complementary error function (Numerical Recipes erfcc Chebyshev fit, fractional error < 1.2e-7)
+  function erfc(x) {
+    const z = Math.abs(x), t = 1 / (1 + 0.5 * z);
+    const r = t * Math.exp(-z * z - 1.26551223 + t * (1.00002368 + t * (0.37409196 + t * (0.09678418 + t * (-0.18628806 + t * (0.27886807 + t * (-1.13520398 + t * (1.48851587 + t * (-0.82215223 + t * 0.17087277)))))))));
+    return x >= 0 ? r : 2 - r;
+  }
+  function chi2p1df(x) { return erfc(Math.sqrt(x / 2)); } // 1 df: P(X > x) = erfc(sqrt(x/2))
+
+  function riskRatio(t) {
+    const { a, b, c, d } = t;
+    const n1 = a + b, n0 = c + d;
+    const arE = a / n1, arU = c / n0;
+    const rr = arU === 0 ? Infinity : arE / arU;
+    // Katz log method
+    const se = (a === 0 || c === 0) ? NaN : Math.sqrt(1 / a - 1 / n1 + 1 / c - 1 / n0);
+    const lo = Math.exp(Math.log(rr) - 1.96 * se), hi = Math.exp(Math.log(rr) + 1.96 * se);
+    return { arE, arU, rr, se, lo, hi, rd: arE - arU, afE: rr > 0 ? (rr - 1) / rr : NaN };
+  }
+  function oddsRatio(t) {
+    const { a, b, c, d } = t;
+    const or = (b * c) === 0 ? Infinity : (a * d) / (b * c);
+    const se = (a && b && c && d) ? Math.sqrt(1 / a + 1 / b + 1 / c + 1 / d) : NaN; // Woolf
+    return { or, se, lo: Math.exp(Math.log(or) - 1.96 * se), hi: Math.exp(Math.log(or) + 1.96 * se) };
+  }
+  function chiSquare(t) { // Pearson, uncorrected, 1 df
+    const { a, b, c, d } = t, N = a + b + c + d;
+    const num = (a * d - b * c) ** 2 * N;
+    const den = (a + b) * (c + d) * (a + c) * (b + d);
+    const x2 = den === 0 ? NaN : num / den;
+    return { x2, p: isNaN(x2) ? NaN : chi2p1df(x2) };
+  }
+  // Mantel-Haenszel adjusted RR across strata [{a,b,c,d}]
+  function mhRR(strata) {
+    let num = 0, den = 0;
+    strata.forEach(({ a, b, c, d }) => {
+      const N = a + b + c + d; if (!N) return;
+      num += a * (c + d) / N;
+      den += c * (a + b) / N;
+    });
+    return den === 0 ? NaN : num / den;
+  }
+  // Mantel-Haenszel adjusted OR across strata: Σ(ad/N) / Σ(bc/N)
+  function mhOR(strata) {
+    let num = 0, den = 0;
+    strata.forEach(({ a, b, c, d }) => { const N = a + b + c + d; if (!N) return; num += a * d / N; den += b * c / N; });
+    return den === 0 ? NaN : num / den;
+  }
+  // log-factorial via lgamma-free summation (n small here)
+  function logFact(n) { let s = 0; for (let i = 2; i <= n; i++) s += Math.log(i); return s; }
+  // Fisher's exact test, two-sided (sum of table probabilities no larger than the observed table's)
+  function fisherExact(t) {
+    const { a, b, c, d } = t; const r1 = a + b, r2 = c + d, c1 = a + c, N = a + b + c + d;
+    if (!N) return { p: NaN };
+    const logP = x => logFact(r1) + logFact(r2) + logFact(c1) + logFact(N - c1) - logFact(N) - logFact(x) - logFact(r1 - x) - logFact(c1 - x) - logFact(r2 - c1 + x);
+    const lo = Math.max(0, c1 - r2), hi = Math.min(r1, c1);
+    const pObs = logP(a); let p = 0;
+    for (let x = lo; x <= hi; x++) { const lp = logP(x); if (lp <= pObs + 1e-9) p += Math.exp(lp); }
+    return { p: Math.min(1, p) };
+  }
+  function minExpected(t) { const { a, b, c, d } = t; const N = a + b + c + d; if (!N) return 0; return Math.min((a + b) * (a + c), (a + b) * (b + d), (c + d) * (a + c), (c + d) * (b + d)) / N; }
+  function stratified(people, key, byKey) {
+    const strata = [0, 1].map(v => twoByTwo(people.filter(p => (p[byKey] ? 1 : 0) === v), key));
+    return { strata, mh: mhRR(strata), mhOr: mhOR(strata), crude: riskRatio(twoByTwo(people, key)).rr, crudeOr: oddsRatio(twoByTwo(people, key)).or };
+  }
+  function median(arr) {
+    const s = arr.slice().sort((x, y) => x - y), n = s.length;
+    if (!n) return NaN;
+    return n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2;
+  }
+  function epiCurve(people, binHours) {
+    const cases = people.filter(p => p.isCase && p.onset != null && p.onset >= 0);
+    const maxH = Math.max(...cases.map(p => p.onset), 0);
+    const nb = Math.ceil((maxH + 1) / binHours);
+    const bins = Array.from({ length: nb }, (_, i) => ({ start: i * binHours, end: (i + 1) * binHours, n: 0 }));
+    cases.forEach(p => { bins[Math.floor(p.onset / binHours)].n++; });
+    const onsets = cases.map(p => p.onset);
+    return { bins, onsets: onsets.slice().sort((x, y) => x - y), median: onsets.length ? median(onsets) : NaN, min: onsets.length ? Math.min(...onsets) : NaN, max: onsets.length ? Math.max(...onsets) : NaN, n: cases.length };
+  }
+  function attackRateBy(people, groupFn) {
+    const m = new Map();
+    people.forEach(p => {
+      const g = groupFn(p); if (!m.has(g)) m.set(g, { n: 0, ill: 0 });
+      const o = m.get(g); o.n++; if (p.isCase) o.ill++;
+    });
+    return [...m.entries()].map(([g, o]) => ({ group: g, n: o.n, ill: o.ill, ar: o.ill / o.n }));
+  }
+  // tolerance check for student-entered numbers
+  function close(entered, truth, relTol, absTol) {
+    if (entered === null || entered === undefined || entered === '' || isNaN(entered)) return false;
+    const e = Number(entered);
+    if (!isFinite(truth)) return !isFinite(e);
+    return Math.abs(e - truth) <= Math.max(absTol || 0, (relTol || 0) * Math.abs(truth));
+  }
+
+  // Pathogen reference (foodsafety.gov, checked 2026-10-29)
+  const PATHOGENS = [
+    { id: 'staph', name: 'Staphylococcus aureus (toxin)', onset: '30 min to 8 h', lo: 0.5, hi: 8, symptoms: 'Sudden nausea, vomiting, cramps; most also have diarrhea; fever uncommon' },
+    { id: 'bcereus', name: 'Bacillus cereus', onset: 'Emetic 30 min to 6 h; diarrheal 6 to 15 h', lo: 0.5, hi: 15, symptoms: 'Vomiting (emetic) or watery diarrhea and cramps (diarrheal)' },
+    { id: 'perfringens', name: 'Clostridium perfringens', onset: '6 to 24 h', lo: 6, hi: 24, symptoms: 'Diarrhea and cramps, usually without fever or vomiting' },
+    { id: 'salmonella', name: 'Salmonella', onset: '6 h to 6 days', lo: 6, hi: 144, symptoms: 'Diarrhea, fever, cramps, sometimes vomiting' },
+    { id: 'noro', name: 'Norovirus', onset: '12 to 48 h', lo: 12, hi: 48, symptoms: 'Vomiting, watery diarrhea, nausea, stomach pain; fever is low or absent' },
+    { id: 'shigella', name: 'Shigella', onset: '1 to 7 days (usually 1 to 2)', lo: 24, hi: 168, symptoms: 'Cramps, fever, diarrhea (often bloody or with mucus)' },
+    { id: 'campy', name: 'Campylobacter', onset: '2 to 5 days', lo: 48, hi: 120, symptoms: 'Diarrhea (possibly bloody), cramps, fever, vomiting' },
+    { id: 'ecoli', name: 'E. coli O157 (STEC)', onset: '3 to 4 days (1 to 10)', lo: 24, hi: 240, symptoms: 'Severe, often bloody diarrhea, severe cramps; little or no fever' }
+  ];
+
+
+  // ---------- additional measures for v2 cases ----------
+  // Prevalence ratio uses the same arithmetic as the risk ratio on a cross-sectional 2x2
+  const prevalenceRatio = riskRatio;
+  // Poisson: P(X >= k | lambda), computed by summing the pmf from 0..k-1 in log space
+  function poissonTail(k, lambda) {
+    if (k <= 0) return 1;
+    let logp = -lambda, cum = Math.exp(logp); // P(0)
+    for (let i = 1; i < k; i++) { logp += Math.log(lambda) - Math.log(i); cum += Math.exp(logp); }
+    return Math.max(0, 1 - cum);
+  }
+  // Standardized incidence ratio with Byar's approximation to the exact Poisson 95% CI
+  function sir(obs, exp) {
+    const r = obs / exp;
+    if (obs === 0) return { sir: 0, lo: 0, hi: 3.689 / exp, p: 1 };
+    const lo = (obs / exp) * Math.pow(1 - 1 / (9 * obs) - 1.96 / (3 * Math.sqrt(obs)), 3);
+    const hi = ((obs + 1) / exp) * Math.pow(1 - 1 / (9 * (obs + 1)) + 1.96 / (3 * Math.sqrt(obs + 1)), 3);
+    return { sir: r, lo, hi, p: poissonTail(obs, exp) };
+  }
+  // Vaccine effectiveness from a cohort: 1 - RR (AR vaccinated / AR unvaccinated)
+  function vaccineEffectiveness(arV, arU) { return 1 - arV / arU; }
+  // Secondary attack rate: secondary cases among contacts at risk (exclude co-primaries)
+  function secondaryAttackRate(secondary, contactsAtRisk) { return secondary / contactsAtRisk; }
+  // Herd immunity threshold from R0
+  function herdThreshold(r0) { return 1 - 1 / r0; }
+  // Chi-square test for linear trend across ordered exposure groups (Cochran-Armitage style, score test)
+  // groups: [{score, n, ill}]
+  function chiTrend(groups) {
+    const N = groups.reduce((s, g) => s + g.n, 0), M = groups.reduce((s, g) => s + g.ill, 0);
+    const pbar = M / N;
+    const xbar = groups.reduce((s, g) => s + g.score * g.n, 0) / N;
+    const num = groups.reduce((s, g) => s + (g.score - xbar) * (g.ill - g.n * pbar), 0);
+    const den = pbar * (1 - pbar) * groups.reduce((s, g) => s + g.n * (g.score - xbar) ** 2, 0);
+    const x2 = den === 0 ? NaN : (num * num) / den;
+    return { x2, p: isNaN(x2) ? NaN : chi2p1df(x2) };
+  }
+
+  return { mhOR, fisherExact, minExpected, prevalenceRatio, poissonTail, sir, vaccineEffectiveness, secondaryAttackRate, herdThreshold, chiTrend, prng, hashSeed, buildBanquet, isCase, applyDefinition, STANDARD_DEF, SYMPTOM_LABELS, twoByTwo, riskRatio, oddsRatio, chiSquare, mhRR, stratified, epiCurve, attackRateBy, median, close, erfc, chi2p1df, PATHOGENS };
+});
+
+/* Index Case score export. Shared by every case; load after engine.js and before the case's app.
+   Each finished run becomes one CSV row in ONE column layout for all cases, so files from
+   different cases (and different students) can be stacked in a spreadsheet and line up.
+
+   How a case plugs in:
+     window.ICExport = {
+       caseId: 'banquet',
+       caseTitle: 'The Banquet',
+       rows: () => [ { <column key>: value, ... }, ... ]   // one object per finished run
+     };
+   Keys are the first entry of each COLUMNS row. Leave a key out (or null) when the case or level
+   has no such step; the cell stays blank. Values: string, number, boolean (yes/no) or array (joined with "; ").
+
+   Rule for future versions: columns are APPEND-ONLY. Never rename, reorder or remove one,
+   so a file exported today still lines up with one exported next year.
+   Everything stays in the browser: nothing is sent anywhere. */
+(function (IC) {
+'use strict';
+const FORMAT = 'index-case-result v4';
+
+const TRAPS = [
+  ['theory', 'Theory caller'], ['list', 'Offer of a partial list'], ['lab', 'Lab testing request'],
+  ['nonresp', 'Survey non-response'], ['reporter', 'Media request'], ['dup', 'Late or duplicate case report'],
+  ['privacy', 'Request to share names'], ['wait', 'Wait for the lab?'], ['colleague', 'Colleague’s crude number']
+];
+
+const COLUMNS = [
+  ['student', 'Student name or ID'],
+  ['caseId', 'Case ID'],
+  ['caseCode', 'Case code'],
+  ['caseTitle', 'Case'],
+  ['design', 'Study design'],
+  ['level', 'Level code'],
+  ['levelName', 'Level'],
+  ['attempt', 'Attempt at this level'],
+  ['firstAttempt', 'First attempt at this level'],
+  ['seed', 'Dataset'],
+  ['startedAt', 'Started (UTC)'],
+  ['finishedAt', 'Finished (UTC)'],
+  ['minutes', 'Minutes played'],
+  ['score', 'Score (of 100)'],
+  ['capped', 'Capped at 69 for a confidentiality breach'],
+  ['g_casedef', 'Case definition (of 20)'],
+  ['g_descriptive', 'Descriptive epidemiology (of 20)'],
+  ['g_association', 'Measures of association (of 20)'],
+  ['g_confounding', 'Confounding (of 20)'],
+  ['g_labenv', 'Lab and environment (of 20)'],
+  ['g_communication', 'Interviewing and communication (of 20)'],
+  ['g_judgment', 'Field judgment (of 20)'],
+  ['g_resources', 'Resources, MHA budget (of 20)'],
+  ['g_matched', 'Matched design (of 20)'],
+  ['g_limitations', 'Limitations (of 20)'],
+  ['def_required', 'Case definition: must have'],
+  ['def_anyof', 'Case definition: plus at least'],
+  ['def_time', 'Case definition: time window'],
+  ['def_sens', 'Case definition sensitivity (%)'],
+  ['def_spec', 'Case definition specificity (%)'],
+  ['def_revised', 'Revised definition after lab results'],
+  ['int_style', 'Interview question'],
+  ['int_whoelse', 'Asked who else got sick'],
+  ['curve_bin', 'Epi curve bin width'],
+  ['curve_shape', 'Epi curve pattern picked'],
+  ['curve_shape_ok', 'Epi curve pattern right'],
+  ['curve_reading', 'Epi curve reading'],
+  ['curve_reading_ok', 'Epi curve reading right'],
+  ['measure', 'Measure of association'],
+  ['hand_exposure', 'Hand-checked exposure'],
+  ['hand_pcts', 'Hand-checked percentages entered'],
+  ['hand_ratio', 'Hand-checked ratio entered'],
+  ['hand_ratio_true', 'Hand-checked ratio, true value'],
+  ['hand_ci', 'Hand-checked 95% CI entered'],
+  ['hand_ci_true', 'Hand-checked 95% CI, true value'],
+  ['hand_tries', 'Hand-check tries'],
+  ['source_picked', 'Source picked'],
+  ['source_true', 'Actual source'],
+  ['source_ok', 'Source right'],
+  ['ci_excl', 'Picked as CI excluding 1'],
+  ['ci_excl_true', 'CI excludes 1, true'],
+  ['strat_by', 'Stratified by'],
+  ['strat_entered', 'Stratum ratios entered'],
+  ['mh_entered', 'Adjusted ratio entered (Mantel-Haenszel)'],
+  ['mh_true', 'Adjusted ratio, true value'],
+  ['conf_answer', 'Confounding conclusion'],
+  ['conf_ok', 'Confounding conclusion right'],
+  ['match_entered', 'Matched analysis: adjusted ratio entered'],
+  ['match_true', 'Matched analysis: true value'],
+  ['match_answer', 'Matched analysis conclusion'],
+  ['match_ok', 'Matched analysis conclusion right'],
+  ['env_sites', 'Environmental samples ordered'],
+  ['env_reading', 'Environmental results reading'],
+  ['env_reading_ok', 'Environmental reading right'],
+  ['recs', 'Recommendations made'],
+  ['recs_missed', 'Key recommendations missed'],
+  ['recs_harmful', 'Wrong or harmful recommendations'],
+  ['budget_items', 'Budget items funded'],
+  ['budget_total', 'Budget total ($, made-up figures)'],
+  ['bottom_line', 'Bottom line (student’s words)'],
+  ['limitations', 'Limitations (student’s words)'],
+  ['other_notes', 'Other notes to the health officer'],
+  ['brief_sent', 'Briefing sent (game clock)'],
+  ['brief_late', 'Briefing late'],
+  ['pushback', 'Reply to health officer pushback']
+].concat(TRAPS.reduce((a, [k, n]) => a.concat([['trap_' + k, n + ': reply'], ['trap_' + k + '_pts', n + ': points (of 2)']]), []))
+ .concat([
+  ['review_notes', 'Review notes'],
+  ['format', 'Export format'],
+  // added in v3 (Case 03, Main Street): recognizing an outbreak that may be deliberate. Blank for other cases.
+  ['g_deliberate', 'Recognizing a deliberate event (of 20)'],
+  ['le_called', 'Called law enforcement'],
+  ['le_call_time', 'Law enforcement call (game clock)'],
+  ['le_call_evidence', 'Evidence in hand at the call'],
+  ['le_call_timing', 'Law enforcement call timing'],
+  ['le_call_message', 'What the student told law enforcement'],
+  ['verdict', 'Natural or deliberate: student’s call'],
+  ['verdict_ok', 'Natural or deliberate: right'],
+  ['defense', 'Written defense of the call (student’s words)'],
+  // added in v4 (Nov 27): pilot data and the instructor link settings. Older files simply stop before these.
+  ['time_by_app', 'Minutes in each app'],
+  ['active_minutes', 'Active minutes (gaps over 10 minutes count as 10)'],
+  ['link_level', 'Level set by the instructor link'],
+  ['data_mode', 'Dataset'],
+  ['survey_difficulty', 'Exit survey: how hard (1 easy to 5 very hard)'],
+  ['survey_stuck', 'Exit survey: stuck longest at'],
+  ['survey_comment', 'Exit survey: confusing or broken (student’s words)']
+]);
+
+/* ---------- CSV ---------- */
+function cell(v) {
+  if (v === null || v === undefined) return '';
+  if (typeof v === 'boolean') v = v ? 'yes' : 'no';
+  else if (Array.isArray(v)) v = v.filter(x => x !== null && x !== undefined && x !== '').join('; ');
+  else v = String(v);
+  // Spreadsheet formula guard: text a student typed must never run as a formula.
+  if (/^[=+\-@\t\r]/.test(v) && !/^-?\d+(\.\d+)?$/.test(v)) v = '\'' + v;
+  if (/[",\r\n]/.test(v) || /^\s|\s$/.test(v)) v = '"' + v.replace(/"/g, '""') + '"';
+  return v;
+}
+function csv(rows, student) {
+  const lines = [COLUMNS.map(c => cell(c[1])).join(',')];
+  rows.forEach(r => {
+    const o = Object.assign({}, r, { student: (student || '').trim(), format: FORMAT });
+    lines.push(COLUMNS.map(([k]) => cell(o[k])).join(','));
+  });
+  return '﻿' + lines.join('\r\n') + '\r\n'; // BOM so Excel reads curly quotes and accents correctly
+}
+
+/* ---------- helpers cases use to fill rows ---------- */
+const yn = v => v === true ? true : v === false ? false : null;
+function minutesBetween(a, b) { const t0 = Date.parse(a), t1 = Date.parse(b); return isFinite(t0) && isFinite(t1) && t1 >= t0 ? Math.round((t1 - t0) / 60000) : null; }
+function groupCols(groups) {
+  const MAP = { 'Case definition': 'g_casedef', 'Descriptive epidemiology': 'g_descriptive', 'Measures of association': 'g_association', 'Confounding': 'g_confounding',
+    'Lab and environment': 'g_labenv', 'Interviewing and communication': 'g_communication', 'Field judgment': 'g_judgment', 'Resources': 'g_resources', 'Matched design': 'g_matched', 'Limitations': 'g_limitations', 'Recognizing a deliberate event': 'g_deliberate' };
+  const out = {}; (groups || []).forEach(g => { const k = MAP[g.name]; if (k) out[k] = g.points; }); return out;
+}
+function trapCols(decisions) {
+  const out = {}; (decisions || []).forEach(d => { out['trap_' + d.id] = d.choice || 'No reply'; out['trap_' + d.id + '_pts'] = d.points; }); return out;
+}
+function numberRuns(rows) {
+  // attempt number and first-attempt flag per level, in stored order
+  const seen = {};
+  rows.forEach(r => { seen[r.level] = (seen[r.level] || 0) + 1; if (r.attempt == null) r.attempt = seen[r.level]; r.firstAttempt = seen[r.level] === 1; });
+  return rows;
+}
+
+/* ---------- download ---------- */
+const STUDENT_KEY = 'ic-student-name';
+function getStudent() { try { return localStorage.getItem(STUDENT_KEY) || ''; } catch (e) { return ''; } }
+function setStudent(v) { try { localStorage.setItem(STUDENT_KEY, v); } catch (e) {} }
+// Ask the claude.ai viewer for its download capability once, early; null when the page runs elsewhere.
+const dlCap = (window.claude && typeof window.claude.use === 'function') ? window.claude.use('downloads').catch(() => null) : Promise.resolve(null);
+
+function fileName(title, student) {
+  const slug = s => String(s || '').normalize('NFKD').replace(/[^\w\s-]/g, '').trim().replace(/\s+/g, '-').slice(0, 40);
+  const d = new Date(); const day = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  return ['IndexCase', slug(title) || 'case', slug(student) || 'results', day].join('_') + '.csv';
+}
+async function save(filename, text) {
+  const dl = await dlCap;
+  if (dl) {
+    try { await dl.save({ filename, data: text }); return 'saved'; }
+    catch (err) {
+      const code = err && err.code;
+      if (code === 'declined') return 'declined';
+      if (code === 'rate_limited') return 'busy';
+      // anything else: fall through to a plain browser download
+    }
+  }
+  try {
+    const url = URL.createObjectURL(new Blob([text], { type: 'text/csv;charset=utf-8' }));
+    const a = document.createElement('a'); a.href = url; a.download = filename; a.style.display = 'none';
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 5000);
+    return 'browser';
+  } catch (e) { return 'failed'; }
+}
+
+/* ---------- the panel each case shows (debrief and case start screen) ---------- */
+function esc(s) { return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+function runCount() { try { return (window.ICExport && window.ICExport.rows().length) || 0; } catch (e) { return 0; } }
+function panelHTML(opts) {
+  const n = runCount(); if (!n) return '';
+  const compact = opts && opts.compact;
+  return `<section class="food icx" aria-labelledby="icx-h" style="padding:16px;display:flex;flex-direction:column;gap:12px;max-width:760px">
+    <div><span class="eyebrow">Hand in your work</span><h2 id="icx-h" style="font-size:${compact ? 17 : 19}px;margin-top:4px">Download your results</h2>
+    <p class="small muted" style="margin:4px 0 0;max-width:62ch">A spreadsheet file (CSV) with ${n === 1 ? 'your finished run' : `all ${n} finished runs`} of this case in this browser: scores, every answer and the review notes. Your instructor can open it in Excel or Google Sheets. Nothing is sent anywhere until you hand in the file.</p></div>
+    <div class="row" style="align-items:flex-end"><label style="display:flex;flex-direction:column;gap:6px;font-weight:600;font-size:14px">Your name or student ID<input type="text" id="ic-student" autocomplete="name" value="${esc(getStudent())}" style="min-width:220px"></label>
+    <button class="btn primary" data-act="exportcsv">Download results (CSV)</button></div>
+    <div class="small muted" id="icx-status" role="status"></div>
+    <div class="row"><button class="btn" data-act="exporttext" aria-controls="icx-text" aria-expanded="false">Can’t download? Show it as text</button></div>
+    <label id="icx-wrap" hidden style="display:flex;flex-direction:column;gap:6px;font-weight:600;font-size:14px">Copy all of this into a file named .csv, or paste it into a spreadsheet<textarea id="icx-text" rows="6" readonly spellcheck="false" style="font-family:var(--font-mono);font-size:12px"></textarea></label>
+  </section>`;
+}
+function status(msg) { const s = document.getElementById('icx-status'); if (s) s.textContent = msg; }
+document.addEventListener('input', e => { if (e.target && e.target.id === 'ic-student') setStudent(e.target.value); });
+document.addEventListener('click', async e => {
+  const el = e.target.closest && e.target.closest('[data-act]'); if (!el || !window.ICExport) return;
+  const act = el.dataset.act;
+  if (act !== 'exportcsv' && act !== 'exporttext') return;
+  const X = window.ICExport; const student = getStudent();
+  const text = csv(X.rows(), student);
+  if (act === 'exporttext') {
+    const wrap = document.getElementById('icx-wrap'), ta = document.getElementById('icx-text');
+    if (!wrap || !ta) return;
+    const open = wrap.hidden; wrap.hidden = !open; el.setAttribute('aria-expanded', String(open));
+    if (open) { ta.value = text.replace(/^﻿/, ''); ta.focus(); ta.select(); }
+    return;
+  }
+  if (!student.trim()) { status('Add your name or student ID first, so your instructor knows whose file it is.'); const i = document.getElementById('ic-student'); if (i) i.focus(); return; }
+  status('Preparing your file…');
+  const r = await save(fileName(X.caseTitle, student), text);
+  status(r === 'saved' ? 'Saved. Hand in that file the way your instructor asked.'
+    : r === 'browser' ? 'Your browser should be saving the file now. If nothing appears, use “Show it as text” below.'
+    : r === 'declined' ? 'Not saved. You can try again whenever you’re ready.'
+    : r === 'busy' ? 'A save is already waiting for your answer. Finish that one first.'
+    : 'This page can’t save files here. Use “Show it as text” below and copy it instead.');
+});
+
+IC.Export = { FORMAT, COLUMNS, TRAPS, csv, cell, panelHTML, yn, minutesBetween, groupCols, trapCols, numberRuns, fileName, getStudent, setStudent };
+})(typeof IC !== 'undefined' ? IC : (window.IC = window.IC || {}));
+
+/* Index Case link settings, shared by every case. Load after export.js.
+   An instructor can set these in the case link, for example banquet/?level=mph&tries=1
+     level=ug|mph|mha|epi   lock the run to one level; the other levels are hidden
+     data=class             everyone gets the case's standard dataset (the old behavior)
+     data=<word>            everyone with this link gets the same dataset, chosen by the word
+     (no data=)             each student gets a dataset of their own, drawn when they start
+     tries=<n>              finished runs allowed at a level in this browser (1 to 20)
+     tips=off               first-time tips start switched off (students can turn them on)
+     practice=off           no offer of the practice case on the start screen
+   A link with none of these works exactly as before, except that each student now gets their own dataset.
+   Also here: the scoring rubric students see on the start screen. */
+(function (IC) {
+'use strict';
+const LEVELS = ['ug', 'mph', 'mha', 'epi'];
+const NAMES = { ug: 'Undergraduate', mph: 'MPH', mha: 'MHA', epi: 'Epidemiology major' };
+let q;
+try { q = new URLSearchParams(location.search); } catch (e) { q = new URLSearchParams(''); }
+const rawLevel = (q.get('level') || '').toLowerCase().trim();
+const level = LEVELS.includes(rawLevel) ? rawLevel : null;
+const rawData = (q.get('data') || '').trim().slice(0, 40);
+const data = rawData ? (rawData.toLowerCase() === 'class' ? 'class' : rawData.replace(/[^\w-]/g, '').slice(0, 40) || null) : null;
+const triesN = parseInt(q.get('tries'), 10);
+const tries = isFinite(triesN) && triesN >= 1 && triesN <= 20 ? triesN : null;
+// tips=off starts the first-time tips switched off; practice=off hides the practice-case offer (see tour.js).
+const tipsOff = (q.get('tips') || '').toLowerCase() === 'off', practiceOff = (q.get('practice') || '').toLowerCase() === 'off';
+
+function randomWord() {
+  try { const b = new Uint32Array(1); crypto.getRandomValues(b); return b[0].toString(36).slice(0, 6).padStart(6, '0'); }
+  catch (e) { return Math.random().toString(36).slice(2, 8); }
+}
+// The dataset seed for a new run of a case.
+function seed(prefix, standard) {
+  if (data === 'class') return standard;
+  if (data) return prefix + '-link-' + data;
+  return prefix + '-' + randomWord();
+}
+function dataMode() { return data === 'class' ? 'Class (standard dataset)' : data ? 'Shared by link: ' + data : 'Own dataset'; }
+// The query string to carry to another page (the picker passes it on to each case).
+function query() {
+  const p = new URLSearchParams();
+  if (level) p.set('level', level);
+  if (data) p.set('data', data);
+  if (tries) p.set('tries', String(tries));
+  if (tipsOff) p.set('tips', 'off');
+  if (practiceOff) p.set('practice', 'off');
+  const s = p.toString(); return s ? '?' + s : '';
+}
+function triesLeft(done) { return tries ? Math.max(0, tries - (done || 0)) : Infinity; }
+
+/* ---------- the scoring rubric on the start screen ---------- */
+function esc(s) { return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+// groups: [[name, what it scores], ...] for one level. breach: what caps the case at 69.
+function rubricHTML(groups, breach, written) {
+  return `<details class="rubric" style="max-width:760px;border:1px solid var(--line);border-radius:8px;overflow:hidden"><summary>How this case is scored</summary>
+    <div class="small" style="display:flex;flex-direction:column;gap:8px;padding:12px 14px">
+    <p style="margin:0">Each part below is worth 20 points. Your score is the total as a share of the points possible, out of 100.</p>
+    <ul style="margin:0;padding-left:20px;display:grid;gap:4px">${groups.map(([n, w]) => `<li><b>${esc(n)}</b>: ${esc(w)}</li>`).join('')}</ul>
+    <p style="margin:0">${esc(breach)} That caps the whole case at 69, whatever else goes right.</p>
+    ${written ? `<p style="margin:0">${esc(written)}</p>` : ''}
+    </div></details>`;
+}
+// The note at the top of the start screen when the link sets the level or the number of runs.
+function startNoteHTML(doneAtLevel) {
+  const bits = [];
+  if (level) bits.push(`Your instructor set this case to the ${NAMES[level]} level.`);
+  if (tries) {
+    const left = triesLeft(doneAtLevel);
+    bits.push(left > 0 ? `You can finish it ${tries === 1 ? 'once' : tries + ' times'} in this browser${doneAtLevel ? `, and you have ${left} ${left === 1 ? 'run' : 'runs'} left` : ''}.` : `You’ve used all ${tries} ${tries === 1 ? 'run' : 'runs'} your instructor allowed. Download your results below and hand them in.`);
+  }
+  if (data && data !== 'class') bits.push('Everyone with this link works from the same dataset.');
+  if (data === 'class') bits.push('Everyone in your class works from the same dataset.');
+  return bits.length ? `<p class="note" style="margin:0;max-width:760px" role="note">${esc(bits.join(' '))}</p>` : '';
+}
+
+// A ratio that can't be calculated (an empty cell) is answered with NA. These count as NA.
+function isNA(v) { return /^\s*(na|n\/a|nan|inf|infinity|∞|undefined|not defined|none|-|—)\s*\.?\s*$/i.test(String(v == null ? '' : v)); }
+const NA_NOTE = 'One of these tables has an empty cell, so its ratio can’t be calculated. Type NA for that one.';
+
+// Told once on the start screen: the case clock only moves when the student acts.
+const CLOCK_NOTE = 'The case clock moves when you act, like locking a definition or making calls. Reading and thinking don’t use any time.';
+
+/* ---------- the order of review notes ---------- */
+// Which scored part a review note is about, tried in this order. A note can only explain one part.
+const NOTE_PARTS = [
+  ['Recognizing a deliberate event', /law enforcement|poisoned|food-handler outbreak|written defense|deliberate/i],
+  ['Limitations', /limitation/i],
+  ['Matched design', /\bmatch(ed|ing)\b.*(design|pair|analysis)/i],
+  ['Resources', /budget|\bline\b|campaign|Culturing all|Paying for|security guards|Compensat/i],
+  ['Confounding', /stratif|confound|adjusted|Mantel/i],
+  ['Descriptive epidemiology', /epi curve|bin width|median|\bcurve\b/i],
+  ['Lab and environment', /sampl|field checks|traceback|cooling tower|lab portal|results (were|never)|environmental/i],
+  ['Case definition', /case definition|definition|window reaches|urine antigen|counted .* (twice|as a)|lab-confirmed|culture-confirmed|norovirus|Campylobacter/i],
+  ['Measures of association', /risk ratio|odds ratio|attack rate|confidence interval|vehicle|responders/i],
+  ['Interviewing and communication', /leading question|who else|briefing|pushed back|deadline|concession|food handling|holding|clinicians|salad bars closed|watch/i]
+];
+// Puts the notes for the parts that lost the most points first, adds a note for any part that lost
+// half its points or more without one, and sets notes.top: how many to show before "more notes".
+// A part scored 0 is never folded away. groups: [[name, based on, points of 20], ...].
+function rankNotes(notes, groups, breach) {
+  if (!notes.length || !groups || !groups.length) return notes;
+  const pts = {}; groups.forEach(g => { pts[g[0]] = g[2]; });
+  const partOf = n => { const hit = NOTE_PARTS.find(([name, re]) => name in pts && re.test(n)); return hit ? hit[0] : null; };
+  const clean = notes.length === 1 && /^Clean work/.test(notes[0]);
+  const items = clean ? [] : notes.map((n, i) => ({ n, i, part: partOf(n), first: breach && i === 0 }));
+  groups.forEach(([name, based, v]) => {
+    if (v > 10 || items.some(x => x.part === name)) return;
+    const n = name === 'Field judgment' ? `Field judgment came to ${v} of 20. Your calls and emails, just below, show which replies cost you.` : `${name} came to ${v} of 20. Go back over the ${based} and compare your answers with the notes in that app.`;
+    items.push({ n, i: 1000 + items.length, part: name, first: false });
+  });
+  if (!items.length) return notes;
+  const lost = x => x.first ? 99 : x.part ? 20 - pts[x.part] : 5;
+  items.sort((a, b) => lost(b) - lost(a) || a.i - b.i);
+  // one note per part first (the costliest parts first), then everything else
+  const seen = new Set(); const lead = [], rest = [];
+  items.forEach(x => { const k = x.first ? '#breach' : x.part || '#other' + x.i; if (seen.has(k)) rest.push(x); else { seen.add(k); lead.push(x); } });
+  const ordered = lead.concat(rest);
+  notes.length = 0; ordered.forEach(x => notes.push(x.n));
+  const mustShow = lead.filter(x => x.first || (x.part && pts[x.part] === 0)).length;
+  notes.top = Math.max(3, mustShow);
+  return notes;
+}
+
+IC.Link = { rankNotes, CLOCK_NOTE, isNA, NA_NOTE, LEVELS, NAMES, level, data, tries, seed, dataMode, query, triesLeft, rubricHTML, startNoteHTML };
+})(typeof IC !== 'undefined' ? IC : (window.IC = window.IC || {}));
+
+/* Index Case: who is playing. Load after export.js.
+   Each student types a name or ID before picking a level. Their run, first scores and tries are saved
+   under that name in this browser, so classmates sharing a lab computer each keep their own.
+   "Not you?" in the notepad saves the current run and hands the computer to the next person.
+   Runs saved before this existed (no name) move to the first name typed in that browser. */
+(function (IC) {
+'use strict';
+const X = IC.Export;
+function esc(s) { return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+function slug(n) { return String(n || '').normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40); }
+function current() { return (X.getStudent() || '').trim(); }
+function migrate(KEY, s) {
+  try {
+    const ls = localStorage; if (ls.getItem(KEY + '-who-migrated')) return;
+    const run = ls.getItem(KEY), att = ls.getItem(KEY + '-attempts');
+    if (run && !ls.getItem(KEY + '-who-' + s)) ls.setItem(KEY + '-who-' + s, run);
+    if (att && !ls.getItem(KEY + '-who-' + s + '-attempts')) ls.setItem(KEY + '-who-' + s + '-attempts', att);
+    ls.removeItem(KEY); ls.removeItem(KEY + '-attempts'); ls.setItem(KEY + '-who-migrated', '1');
+  } catch (e) {}
+}
+function pick(n) { return slug(n == null ? current() : n); }
+function runKey(KEY, n) { const s = pick(n); if (!s) return KEY; migrate(KEY, s); return KEY + '-who-' + s; }
+function attemptsKey(KEY, n) { const s = pick(n); if (!s) return KEY + '-attempts'; migrate(KEY, s); return KEY + '-who-' + s + '-attempts'; }
+function saved(KEY, n) { try { return JSON.parse(localStorage.getItem(runKey(KEY, n)) || 'null'); } catch (e) { return null; } }
+// The name field on the start screen.
+function fieldHTML() {
+  const n = current();
+  return `<div style="max-width:760px;display:flex;flex-direction:column;gap:6px"><label style="display:flex;flex-direction:column;gap:6px;font-weight:600;font-size:14px">Your name or student ID<input type="text" id="ic-who" autocomplete="off" spellcheck="false" value="${esc(n)}" style="max-width:320px"></label><p class="small muted" style="margin:0">Your run is saved under this name in this browser, so classmates on the same computer each keep their own.${n ? ` Not ${esc(n)}? Type your own name before you start.` : ''}</p></div>`;
+}
+// Read the start-screen field (or the saved name) and make it the current player.
+function take() { const i = document.getElementById('ic-who'); const v = (i ? i.value : current()).trim().slice(0, 80); if (v) X.setStudent(v); return v; }
+function clear() { X.setStudent(''); }
+function lineHTML(name) { return name ? `<div class="wholine small">Playing as <b>${esc(name)}</b>. <button class="linkbtn" data-act="notme">Not you?</button></div>` : ''; }
+// Phones and narrow windows: the side panel is hidden, so show its clock, deadline and to-do list above the window.
+function mobile(side) {
+  const mn = document.getElementById('mnotes'); if (!mn || !side) return;
+  const q = sel => side.querySelector(sel);
+  const big = q('.clockcard .big'), due = q('.clockcard .muted'), late = q('.clockcard .late');
+  const items = [...side.querySelectorAll('.notepad li')];
+  const now = items.find(li => li.classList.contains('now')); const go = now && now.dataset.app; const done = items.filter(li => li.classList.contains('done')).length;
+  const pad = q('.notepad'), who = q('.wholine'), rs = q('[data-act="restart"]');
+  const rsHTML = rs ? (() => { const c = rs.cloneNode(true); c.removeAttribute('style'); return c.outerHTML; })() : '';
+  const prev = mn.querySelector('details'); const open = prev ? prev.open : false;
+  const lab = q('.clockcard .eyebrow');
+  mn.innerHTML = `<div class="mn-top"><span class="eyebrow">${lab ? esc(lab.textContent) : 'Case clock'}</span><span class="mono mn-time">${big ? esc(big.textContent) : ''}</span><span class="small">${due ? esc(due.textContent) : ''}</span>${late ? `<span class="small mn-late">${esc(late.textContent)}</span>` : ''}</div>`
+    + (items.length ? `<details class="mn-list"${open ? ' open' : ''}><summary><span>Next: <b>${now ? esc(now.textContent) : 'everything on your list is done'}</b></span><span class="muted small">${done} of ${items.length} done</span></summary><div class="mn-body">${pad ? pad.outerHTML : ''}${who ? who.outerHTML : ''}${rsHTML}</div></details>`
+    + (go ? `<button class="btn sm primary mn-go" data-act="open" data-id="${esc(go)}">Go to the next step</button>` : '') : (who ? who.outerHTML : ''));
+}
+IC.Who = { slug, current, runKey, attemptsKey, saved, fieldHTML, take, clear, lineHTML, mobile };
+})(typeof IC !== 'undefined' ? IC : (window.IC = window.IC || {}));
+
+/* Index Case pilot data, shared by every case. Load after export.js.
+   1) Time in each app: each case calls IC.Pilot.track(S) whenever it redraws. The time since the last
+      redraw goes to the app that was open. A gap over 10 minutes counts as 10 (the student was away),
+      and time with the tab hidden doesn't count.
+   2) A short exit survey on the debrief. Each case's ICExport.annotate(fields) adds the answers
+      to the run's saved record, so they land in the CSV. Answering is optional.
+   Like everything else, it stays in the browser until the student hands in the file. */
+(function (IC) {
+'use strict';
+const CAP = 10 * 60 * 1000;
+let hiddenAt = null, hiddenTotal = 0;
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) hiddenAt = Date.now();
+  else if (hiddenAt) { hiddenTotal += Date.now() - hiddenAt; hiddenAt = null; }
+});
+function track(S) {
+  if (!S || !S.level || S.scored) { if (S) { S._tApp = null; S._tAt = null; } return; }
+  const t = Date.now();
+  S.time = S.time || {};
+  if (S._tApp && S._tAt) {
+    let d = t - S._tAt - hiddenTotal;
+    if (d > 0) S.time[S._tApp] = (S.time[S._tApp] || 0) + Math.min(d, CAP);
+  }
+  hiddenTotal = 0;
+  S._tApp = S.app; S._tAt = t;
+}
+// CSV fields from the run's state. appNames maps app keys to the names students see.
+function cols(S, appNames) {
+  const t = S.time || {}; const keys = Object.keys(t).filter(k => t[k] > 0);
+  const min = ms => Math.round(ms / 6000) / 10;
+  const total = keys.reduce((a, k) => a + t[k], 0);
+  keys.sort((a, b) => t[b] - t[a]);
+  return {
+    time_by_app: keys.length ? keys.map(k => `${(appNames && appNames[k]) || k} ${min(t[k])}`).join('; ') : null,
+    active_minutes: keys.length ? min(total) : null,
+    link_level: IC.Link && IC.Link.level ? IC.Link.NAMES[IC.Link.level] : null,
+    data_mode: IC.Link ? IC.Link.dataMode() : null,
+    survey_difficulty: S.survey ? S.survey.difficulty || null : null,
+    survey_stuck: S.survey ? S.survey.stuck || null : null,
+    survey_comment: S.survey ? S.survey.comment || null : null
+  };
+}
+function esc(s) { return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+// stuckOptions: [[value, label], ...], the parts of this case.
+function surveyHTML(S, stuckOptions) {
+  const v = S.survey || {};
+  if (v.saved) return `<section class="food" aria-labelledby="pilot-h" style="padding:14px 16px;max-width:760px"><h2 id="pilot-h" style="font-size:17px;margin:0">Thanks for the feedback</h2><p class="small muted" style="margin:4px 0 0">Your answers are in your results file.</p></section>`;
+  const diff = [['1', '1, easy'], ['2', '2'], ['3', '3'], ['4', '4'], ['5', '5, very hard']];
+  return `<section class="food" aria-labelledby="pilot-h" style="padding:16px;display:flex;flex-direction:column;gap:12px;max-width:760px">
+    <div><span class="eyebrow">Optional, about one minute</span><h2 id="pilot-h" style="font-size:17px;margin-top:4px">Three questions about this case</h2>
+    <p class="small muted" style="margin:4px 0 0">Your answers go in your results file and help your instructor see where the case needs work. They don’t change your score.</p></div>
+    <fieldset style="border:0;padding:0;margin:0"><legend style="font-weight:600;font-size:14px;margin-bottom:6px">How hard was it?</legend><div class="row">${diff.map(([k, l]) => `<label class="small" style="display:flex;gap:6px;align-items:center"><input type="radio" name="pilot-diff" value="${k}"${v.difficulty === k ? ' checked' : ''}>${l}</label>`).join('')}</div></fieldset>
+    <label style="display:flex;flex-direction:column;gap:6px;font-weight:600;font-size:14px">Where did you get stuck the longest?<select id="pilot-stuck"><option value="">Choose one</option>${stuckOptions.map(([k, l]) => `<option value="${esc(l)}"${v.stuck === l ? ' selected' : ''}>${esc(l)}</option>`).join('')}<option value="Nowhere"${v.stuck === 'Nowhere' ? ' selected' : ''}>Nowhere in particular</option></select></label>
+    <label style="display:flex;flex-direction:column;gap:6px;font-weight:600;font-size:14px">Was anything confusing or broken?<textarea id="pilot-comment" rows="3" maxlength="600">${esc(v.comment || '')}</textarea></label>
+    <div class="row"><button class="btn" data-act="pilotsave">Save my answers</button></div>
+  </section>`;
+}
+document.addEventListener('click', e => {
+  const el = e.target.closest && e.target.closest('[data-act="pilotsave"]'); if (!el || !window.ICExport || !window.ICExport.annotate) return;
+  const r = document.querySelector('input[name="pilot-diff"]:checked');
+  const s = document.getElementById('pilot-stuck'), c = document.getElementById('pilot-comment');
+  const fields = { difficulty: r ? r.value : '', stuck: s ? s.value : '', comment: c ? c.value.trim().slice(0, 600) : '', saved: true };
+  window.ICExport.annotate(fields);
+});
+
+IC.Pilot = { track, cols, surveyHTML };
+})(typeof IC !== 'undefined' ? IC : (window.IC = window.IC || {}));
+
+/* Index Case: the Mail app's inbox, shared by every case. Load after export.js.
+   On a laptop the inbox and the open message sit side by side. On a phone the inbox fills the window;
+   tapping a message opens it on its own, and "Inbox" goes back. Tags show what still needs a reply,
+   what you've answered and what carries a file; tabs narrow the list to Needs reply or Unread.
+   IC.Mailbox.html({ ms, S, extra, esc }) where ms is the case's message list (newest first),
+   S the case state (read, mailOpen, mailView, mailTab) and extra(m) the case's buttons or reply form
+   for one message. A message "needs a reply" while its extra() still holds a Send reply button. */
+(function (IC) {
+'use strict';
+function phone() { try { return !!(window.matchMedia && matchMedia('(max-width: 900px)').matches); } catch (e) { return false; } }
+const needs = h => /data-act="(trap|push)"/.test(h);
+function html(o) {
+  const { ms, S, extra, esc } = o;
+  if (!ms.find(m => m.id === S.mailOpen)) S.mailOpen = ms[0].id;
+  const tab = S.mailTab || 'all'; const reading = S.mailView === 'read';
+  const m = ms.find(x => x.id === S.mailOpen);
+  if (!phone() || reading) S.read[m.id] = true;
+  const ex = {}; ms.forEach(x => { ex[x.id] = extra(x); });
+  const nNeed = ms.filter(x => needs(ex[x.id])).length, nUnread = ms.filter(x => !S.read[x.id]).length;
+  const list = ms.filter(x => tab === 'need' ? needs(ex[x.id]) : tab === 'unread' ? !S.read[x.id] : true);
+  const tags = x => {
+    const t = [];
+    if (needs(ex[x.id])) t.push('<span class="mtag need">Needs reply</span>');
+    else if (x.trap || x.push) t.push('<span class="mtag done">Replied</span>');
+    if (x.attach) t.push('<span class="mtag file"><span aria-hidden="true">📎</span> File</span>');
+    return t.length ? `<span class="mtags">${t.join('')}</span>` : '';
+  };
+  const items = list.map(x => `<button class="mitem ${S.read[x.id] ? '' : 'unread'}" data-act="mail" data-id="${x.id}" ${x.id === m.id ? 'aria-current="true"' : ''}><span class="from"><b>${S.read[x.id] ? '' : '<span class="dot" aria-hidden="true"></span>'}${esc(x.from)}</b><span class="small muted">${x.time}</span></span><span class="subj">${esc(x.subj)}</span><span class="prev">${esc(x.body[x.body.length - 1])}</span>${tags(x)}<span class="sr-only">${S.read[x.id] ? '' : 'Unread.'}</span></button>`).join('')
+    || `<p class="mempty">${tab === 'need' ? 'Nothing needs a reply right now.' : 'You’ve opened every message.'}</p>`;
+  const tabBtn = (v, label, n) => `<button class="mtab" data-act="mailtab" data-v="${v}" aria-pressed="${tab === v}">${label}${n != null ? ` <span class="mono">${n}</span>` : ''}</button>`;
+  const tabs = `<div class="mtabs" role="group" aria-label="Show">${tabBtn('all', 'All', ms.length)}${tabBtn('need', 'Needs reply', nNeed)}${tabBtn('unread', 'Unread', nUnread)}</div>`;
+  const reader = `<article class="mread"><button class="mback" data-act="inbox"><span aria-hidden="true">←</span> Inbox</button><h1 style="font-size:22px">${esc(m.subj)}</h1><div class="who"><span class="av" style="background:${m.av}">${m.ini}</span><div><div style="font-weight:600">${esc(m.from)}</div><div class="small muted">to you · ${m.time}</div></div></div>${tags(m)}${m.body.map(p => `<p>${esc(p)}</p>`).join('')}${ex[m.id]}</article>`;
+  return { right: `${nUnread} unread`, body: `<div class="mail${reading ? ' reading' : ''}"><div class="mlist" id="inbox">${tabs}${items}</div>${reader}</div>` };
+}
+IC.Mailbox = { html, phone, needs };
+})(typeof IC !== 'undefined' ? IC : (window.IC = window.IC || {}));
+
+/* Index Case: the line list as a small spreadsheet. Load after export.js.
+   A case gives the columns and the people; this draws a grid that works like a spreadsheet:
+   the header row and the first columns stay put while you scroll, a tap on a column name sorts it,
+   the funnel next to it filters it, a tap on a row highlights it, the bar under the grid counts
+   what is showing (and, for a number column you pick, gives Count, Average, Min, Max and Sum the way
+   a spreadsheet's status bar does), and the formula bar takes spreadsheet formulas such as
+   =COUNTIFS(K:K,"Y",N:N,"Y") over every row of the list.
+   Nothing here is scored. The case's own tables, curve and answers do not change.
+
+   IC.Sheet.html(cfg) returns the grid. cfg: {
+     cols: [{ key, label, title?, cell: p => text, sort?: p => value, cls?: p => class, freeze?: width in px }],
+     rows: people (every row in the list, before the sheet's own filters),
+     st:   an object kept in the case's saved state (the sheet keeps its settings in st.sheet),
+     rowCls?: p => class, rowId: p => id, rowName?: p => short name for the status bar,
+     tools?: extra HTML for the tool row (a checkbox that adds a column, say), legend?: HTML under the grid }
+   IC.Sheet.bind(getSt, rerender, save) wires the taps once per page. */
+(function (IC) {
+'use strict';
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+function letter(i) { let s = ''; i += 1; while (i > 0) { const m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = Math.floor((i - 1) / 26); } return s; }
+function sh(st) { st.sheet = st.sheet || {}; const s = st.sheet; s.f = s.f || {}; s.kept = s.kept || []; if (s.fx == null) s.fx = ''; return s; }
+const txt = (c, p) => { const v = c.cell(p); return v == null ? '' : String(v); };
+const BLANK = '∅';
+const isNum = v => /^-?\d+(\.\d+)?$/.test(String(v).trim());
+function cmpVal(c, p) { if (c.sort) return c.sort(p); const t = txt(c, p); return isNum(t) ? Number(t) : t.toLowerCase(); }
+function cmp(a, b) {
+  const an = a === '' || a == null, bn = b === '' || b == null;
+  if (an && bn) return 0; if (an) return 1; if (bn) return -1;
+  if (typeof a === 'number' && typeof b === 'number') return a - b;
+  return String(a).localeCompare(String(b), undefined, { numeric: true });
+}
+
+/* ---------- formulas ---------- */
+const FN_HELP = [
+  ['COUNTIF', 'COUNTIF(range, "Y")', 'rows where the range matches'],
+  ['COUNTIFS', 'COUNTIFS(range1, "Y", range2, "N")', 'rows where every pair matches'],
+  ['AVERAGEIF', 'AVERAGEIF(range, "Y", numbers)', 'average of the numbers in the rows that match'],
+  ['SUM', 'SUM(range)', 'adds a number column'],
+  ['AVERAGE', 'AVERAGE(range)', 'mean of a number column'],
+  ['MEDIAN', 'MEDIAN(range)', 'middle value of a number column'],
+  ['COUNTA', 'COUNTA(range)', 'cells that aren’t blank'],
+  ['ROUND', 'ROUND(number, digits)', 'rounds a result']
+];
+// A column reference: B, B:B, B2:B120 (rows are ignored: a range is the whole column), or a column name.
+function findCol(cols, ref) {
+  let r = String(ref).trim().replace(/\$/g, '');
+  let m = r.match(/^([A-Za-z]{1,2})\d*(?::([A-Za-z]{1,2})\d*)?$/);
+  if (m) {
+    const L = m[1].toUpperCase();
+    const i = cols.findIndex((c, j) => letter(j) === L);
+    if (i >= 0 && (!m[2] || m[2].toUpperCase() === L)) return i;
+  }
+  const norm = s => String(s).toLowerCase().replace(/[^a-z0-9]/g, '');
+  const n = norm(r.replace(/^\[|\]$/g, ''));
+  return cols.findIndex(c => norm(c.label) === n || norm(c.key) === n || (c.title && norm(c.title) === n));
+}
+function crit(c) {
+  const s = String(c == null ? '' : c).trim();
+  const m = s.match(/^(<>|>=|<=|=|>|<)?(.*)$/); const op = m[1] || '='; const raw = m[2].trim();
+  const num = isNum(raw) ? Number(raw) : null;
+  return v => {
+    const t = String(v == null ? '' : v).trim();
+    if (num != null && op !== '=' && op !== '<>') { if (!isNum(t)) return false; const x = Number(t); return op === '>' ? x > num : op === '<' ? x < num : op === '>=' ? x >= num : x <= num; }
+    const eq = num != null && isNum(t) ? Number(t) === num : t.toLowerCase() === raw.toLowerCase();
+    return op === '<>' ? !eq : eq;
+  };
+}
+function nums(vals) { return vals.filter(isNum).map(Number); }
+function evaluate(src, cols, rows) {
+  let s = String(src || '').trim(); if (!s) return { empty: true };
+  if (s[0] === '=') s = s.slice(1);
+  const toks = []; const re = /\s*(?:("(?:[^"]|"")*")|(\d+(?:\.\d+)?)|([A-Za-z_][A-Za-z0-9_$]*(?::[A-Za-z]{1,2}\d*)?(?:\$?\d+(?::\$?[A-Za-z]{1,2}\$?\d+)?)?|\[[^\]]+\])|(<>|>=|<=|[-+*/^(),:%<>=&]))/y;
+  let m; let pos = 0;
+  while (pos < s.length) {
+    re.lastIndex = pos; m = re.exec(s);
+    if (!m || m.index !== pos) { if (/^\s+$/.test(s.slice(pos))) break; return { err: 'I can’t read “' + s.slice(pos, pos + 12) + '”.' }; }
+    if (m[1] !== undefined) toks.push({ t: 'str', v: m[1].slice(1, -1).replace(/""/g, '"') });
+    else if (m[2] !== undefined) toks.push({ t: 'num', v: Number(m[2]) });
+    else if (m[3] !== undefined) toks.push({ t: 'id', v: m[3] });
+    else if (m[4] !== undefined) toks.push({ t: 'op', v: m[4] });
+    pos = re.lastIndex;
+  }
+  let i = 0; const peek = () => toks[i], next = () => toks[i++];
+  const col = ref => { const j = findCol(cols, ref); if (j < 0) throw new Error('There’s no column “' + ref + '”. Use a letter from the grid, like ' + letter(0) + ', or a column name.'); return { range: true, i: j, vals: rows.map(p => txt(cols[j], p)) }; };
+  const val = x => { if (x && x.range) throw new Error('Use a function on a whole column, like SUM(' + letter(x.i) + ').'); return x; };
+  const n = x => { x = val(x); if (typeof x === 'number') return x; if (isNum(x)) return Number(x); throw new Error('“' + x + '” isn’t a number.'); };
+  function expr() { let v = term(); while (peek() && peek().t === 'op' && (peek().v === '+' || peek().v === '-')) { const o = next().v; const r = term(); v = o === '+' ? n(v) + n(r) : n(v) - n(r); } return v; }
+  function term() { let v = unary(); while (peek() && peek().t === 'op' && (peek().v === '*' || peek().v === '/')) { const o = next().v; const r = unary(); if (o === '/' && n(r) === 0) throw new Error('That divides by zero.'); v = o === '*' ? n(v) * n(r) : n(v) / n(r); } return v; }
+  function unary() { if (peek() && peek().t === 'op' && peek().v === '-') { next(); return -n(unary()); } return power(); }
+  function power() { let b = atom(); if (peek() && peek().t === 'op' && peek().v === '^') { next(); return Math.pow(n(b), n(unary())); } if (peek() && peek().t === 'op' && peek().v === '%') { next(); return n(b) / 100; } return b; }
+  function args() { const a = []; if (peek() && peek().t === 'op' && peek().v === ')') { next(); return a; } for (;;) { a.push(expr()); const t = next(); if (!t) throw new Error('A bracket is missing.'); if (t.v === ')') return a; if (t.v !== ',') throw new Error('Separate the parts with commas.'); } }
+  function atom() {
+    const t = next(); if (!t) throw new Error('The formula ends too soon.');
+    if (t.t === 'num' || t.t === 'str') return t.v;
+    if (t.t === 'op' && t.v === '(') { const v = expr(); const c = next(); if (!c || c.v !== ')') throw new Error('A bracket is missing.'); return v; }
+    if (t.t === 'id') {
+      if (peek() && peek().t === 'op' && peek().v === '(') { next(); return call(t.v.toUpperCase(), args()); }
+      return col(t.v);
+    }
+    throw new Error('Something is out of place near “' + t.v + '”.');
+  }
+  const R = (a, k) => { if (!a || !a.range) throw new Error('Part ' + k + ' should be a column, like ' + letter(0) + ' or ' + letter(0) + ':' + letter(0) + '.'); return a.vals; };
+  function call(f, a) {
+    const need = k => { if (a.length < k) throw new Error(f + ' needs more parts. Try ' + ((FN_HELP.find(x => x[0] === f) || [])[1] || f + '(…)') + '.'); };
+    const list = () => a.flatMap(x => x && x.range ? nums(x.vals) : [n(x)]);
+    switch (f) {
+      case 'SUM': return list().reduce((s, x) => s + x, 0);
+      case 'AVERAGE': { const l = list(); if (!l.length) throw new Error('There are no numbers to average.'); return l.reduce((s, x) => s + x, 0) / l.length; }
+      case 'MEDIAN': { const l = list().sort((x, y) => x - y); if (!l.length) throw new Error('There are no numbers.'); const h = Math.floor(l.length / 2); return l.length % 2 ? l[h] : (l[h - 1] + l[h]) / 2; }
+      case 'MIN': { const l = list(); return l.length ? Math.min(...l) : 0; }
+      case 'MAX': { const l = list(); return l.length ? Math.max(...l) : 0; }
+      case 'COUNT': return a.reduce((s, x) => s + (x && x.range ? nums(x.vals).length : isNum(x) ? 1 : 0), 0);
+      case 'COUNTA': return a.reduce((s, x) => s + (x && x.range ? x.vals.filter(v => String(v).trim() !== '' && v !== '—').length : 1), 0);
+      case 'COUNTBLANK': need(1); return R(a[0], 1).filter(v => String(v).trim() === '' || v === '—').length;
+      case 'COUNTIF': { need(2); const c = crit(val(a[1])); return R(a[0], 1).filter(c).length; }
+      case 'COUNTIFS': {
+        need(2); if (a.length % 2) throw new Error('COUNTIFS takes pairs: a column, then what to match.');
+        const pairs = []; for (let k = 0; k < a.length; k += 2) pairs.push([R(a[k], k + 1), crit(val(a[k + 1]))]);
+        let c = 0; for (let r = 0; r < rows.length; r++) if (pairs.every(([v, fn]) => fn(v[r]))) c++; return c;
+      }
+      case 'SUMIF': case 'AVERAGEIF': {
+        need(2); const v = R(a[0], 1); const c = crit(val(a[1])); const tgt = a[2] ? R(a[2], 3) : v;
+        const got = []; v.forEach((x, r) => { if (c(x) && isNum(tgt[r])) got.push(Number(tgt[r])); });
+        if (f === 'SUMIF') return got.reduce((s, x) => s + x, 0);
+        if (!got.length) throw new Error('No rows match, so there’s nothing to average.'); return got.reduce((s, x) => s + x, 0) / got.length;
+      }
+      case 'AVERAGEIFS': case 'SUMIFS': {
+        need(3); if ((a.length - 1) % 2) throw new Error(f + ' takes the numbers first, then pairs: a column and what to match.');
+        const tgt = R(a[0], 1); const pairs = []; for (let k = 1; k < a.length; k += 2) pairs.push([R(a[k], k + 1), crit(val(a[k + 1]))]);
+        const got = []; for (let r = 0; r < rows.length; r++) if (pairs.every(([v, fn]) => fn(v[r])) && isNum(tgt[r])) got.push(Number(tgt[r]));
+        if (f === 'SUMIFS') return got.reduce((s, x) => s + x, 0);
+        if (!got.length) throw new Error('No rows match, so there’s nothing to average.'); return got.reduce((s, x) => s + x, 0) / got.length;
+      }
+      case 'ROUND': { need(1); const d = a[1] == null ? 0 : n(a[1]); const p = Math.pow(10, d); return Math.round(n(a[0]) * p) / p; }
+      case 'ABS': need(1); return Math.abs(n(a[0]));
+      case 'SQRT': need(1); return Math.sqrt(n(a[0]));
+      case 'LN': need(1); return Math.log(n(a[0]));
+      case 'EXP': need(1); return Math.exp(n(a[0]));
+      case 'ROWS': return rows.length;
+      default: throw new Error(f + ' isn’t one of the functions here. Try COUNTIF, COUNTIFS, SUM, AVERAGE or MEDIAN.');
+    }
+  }
+  try {
+    const v = expr(); if (i < toks.length) throw new Error('Something is out of place near “' + toks[i].v + '”.');
+    const out = val(v);
+    if (typeof out === 'number') { if (!isFinite(out)) return { err: 'The answer isn’t a number.' }; return { value: Math.round(out * 10000) / 10000 }; }
+    return { value: out };
+  } catch (e) { return { err: e.message || 'I can’t read that formula.' }; }
+}
+function show(r) { return r.empty ? '' : r.err ? r.err : String(r.value); }
+
+/* ---------- the grid ---------- */
+function shown(cfg) {
+  const s = sh(cfg.st); const cols = cfg.cols;
+  let rows = cfg.rows.filter(p => Object.entries(s.f).every(([k, v]) => { const c = cols.find(x => x.key === k); return !c || v === '' || v == null || (v === BLANK ? txt(c, p).trim() === '' : txt(c, p) === v); }));
+  if (s.sort && cols.find(c => c.key === s.sort.k)) { const c = cols.find(x => x.key === s.sort.k); const d = s.sort.d || 1; rows = rows.map((p, i) => [p, i]).sort((A, B) => (cmp(cmpVal(c, A[0]), cmpVal(c, B[0])) * d) || A[1] - B[1]).map(x => x[0]); }
+  return rows;
+}
+function html(cfg) {
+  const s = sh(cfg.st); const cols = cfg.cols; const rows = shown(cfg);
+  // Filters that point at a column the list no longer shows are dropped.
+  Object.keys(s.f).forEach(k => { if (!cols.find(c => c.key === k)) delete s.f[k]; });
+  let left = 0;
+  const fz = cols.map(c => { if (!c.freeze) return null; const l = left; left += c.freeze; return l; });
+  const head = cols.map((c, j) => {
+    const sorted = s.sort && s.sort.k === c.key; const filt = s.f[c.key] != null && s.f[c.key] !== '';
+    const st = fz[j] != null ? ` style="left:${fz[j]}px;min-width:${c.freeze}px;max-width:${c.freeze}px"` : '';
+    return `<th data-col="${letter(j)}" class="${fz[j] != null ? 'fz' : ''}${filt ? ' filtered' : ''}"${st} ${sorted ? `aria-sort="${s.sort.d > 0 ? 'ascending' : 'descending'}"` : ''}${c.title ? ` title="${esc(c.title)}"` : ''}><span class="thw"><button class="shh" data-sh="sort" data-k="${esc(c.key)}">${esc(c.label)}</button><button class="shf" data-sh="menu" data-k="${esc(c.key)}" aria-label="Filter ${esc(c.title || c.label)}${filt ? ' (filtered)' : ''}" aria-expanded="${s.menu === c.key}"></button></span></th>`;
+  }).join('');
+  const body = rows.map(p => {
+    const id = cfg.rowId(p); const sel = s.sel != null && String(s.sel) === String(id);
+    return `<tr class="${cfg.rowCls ? cfg.rowCls(p) : ''}${sel ? ' sel' : ''}" data-sh="row" data-r="${esc(id)}">${cols.map((c, j) => {
+      const st = fz[j] != null ? ` style="left:${fz[j]}px;min-width:${c.freeze}px;max-width:${c.freeze}px"` : '';
+      const cl = [c.cls ? c.cls(p) : '', fz[j] != null ? 'fz' : '', sel && s.cell === c.key ? 'cur' : ''].filter(Boolean).join(' ');
+      return `<td${cl ? ` class="${cl}"` : ''}${st} data-k="${esc(c.key)}">${esc(txt(c, p))}</td>`;
+    }).join('')}</tr>`;
+  }).join('');
+  // The filter menu for one column.
+  let menu = '';
+  if (s.menu) {
+    const c = cols.find(x => x.key === s.menu);
+    if (c) {
+      const all = [...new Set(cfg.rows.map(p => txt(c, p).trim()))];
+      const vals = all.filter(v => v !== '').sort((a, b) => cmp(isNum(a) ? Number(a) : a, isNum(b) ? Number(b) : b)).concat(all.includes('') ? [BLANK] : []);
+      const cur = s.f[c.key];
+      menu = `<div class="shmenu" role="group" aria-label="Filter ${esc(c.title || c.label)}"><b>Show rows where ${esc(c.title || c.label)} (column ${letter(cols.indexOf(c))}) is</b>
+        ${vals.length <= 14 ? `<div class="row" style="gap:6px">${['', ...vals].map(v => `<button class="btn sm${(cur == null ? '' : cur) === v ? ' primary' : ''}" data-sh="pick" data-k="${esc(c.key)}" data-v="${esc(v)}" aria-pressed="${(cur == null ? '' : cur) === v}">${v === '' ? 'Anything' : v === BLANK ? '(blank)' : esc(v)}</button>`).join('')}</div>` : `<p class="small muted" style="margin:0">This column has ${vals.length} different values, too many to filter. Tap its name to sort it instead.</p>`}
+        <div class="row"><button class="btn sm" data-sh="menu" data-k="">Close</button></div></div>`;
+    } else s.menu = null;
+  }
+  // The status bar: what's showing, and the numbers for the column of the highlighted cell.
+  const active = Object.entries(s.f).filter(([, v]) => v != null && v !== '');
+  const chips = active.map(([k, v]) => { const c = cols.find(x => x.key === k); return `<button class="shchip" data-sh="pick" data-k="${esc(k)}" data-v="" aria-label="Remove the filter ${esc(c ? c.label : k)} = ${esc(v === BLANK ? 'blank' : v)}">${esc(c ? c.label : k)} = ${esc(v === BLANK ? '(blank)' : v)} <span aria-hidden="true">✕</span></button>`; }).join('');
+  let stat = '';
+  const sc = s.cell && cols.find(c => c.key === s.cell);
+  if (sc) {
+    const v = nums(rows.map(p => txt(sc, p)));
+    stat = v.length ? `<span><b>${esc(sc.label)}</b> in the rows showing: Count ${v.length} · Average ${(v.reduce((a, b) => a + b, 0) / v.length).toFixed(2)} · Min ${Math.min(...v)} · Max ${Math.max(...v)} · Sum ${v.reduce((a, b) => a + b, 0)}</span>` : `<span><b>${esc(sc.label)}</b> in the rows showing: Count ${rows.filter(p => txt(sc, p).trim() !== '' && txt(sc, p) !== '—').length} filled</span>`;
+  }
+  const selP = s.sel != null ? cfg.rows.find(p => String(cfg.rowId(p)) === String(s.sel)) : null;
+  const ref = selP && sc ? `${letter(cols.indexOf(sc))} · #${esc(cfg.rowId(selP))}` : sc ? letter(cols.indexOf(sc)) : 'fx';
+  const res = evaluate(s.fx, cols, cfg.rows);
+  const ex = (() => { const ci = cols.findIndex(c => /^case$/i.test(c.label)); const yi = cols.findIndex((c, j) => j > ci && c.yn); return ci >= 0 && yi >= 0 ? `=COUNTIFS(${letter(ci)}:${letter(ci)},"Y",${letter(yi)}:${letter(yi)},"Y")` : ci >= 0 ? `=COUNTIF(${letter(ci)}:${letter(ci)},"Y")` : '=COUNTA(A:A)'; })();
+  const kept = s.kept.map((k, i) => { const r = evaluate(k, cols, cfg.rows); return `<li><code>${esc(k)}</code> <span class="mono">→ <b>${esc(show(r))}</b></span> <button class="linkbtn small" data-sh="unkeep" data-i="${i}" aria-label="Remove ${esc(k)}">Remove</button></li>`; }).join('');
+  return `<div class="sheet">
+    <div class="fxbar"><span class="namebox mono" aria-label="Selected cell">${ref}</span><label class="fxlab"><span class="sr-only">Formula</span><input type="text" class="mono" data-sh="fx" value="${esc(s.fx)}" placeholder='${esc(ex)}' autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="fxout fxhelp"></label><button class="btn sm" data-sh="keep" ${res.value != null ? '' : 'disabled'}>Keep</button></div>
+    <div class="fxout" id="fxout" aria-live="polite">${res.empty ? '<span class="muted">Type a formula to count or average any column.</span>' : res.err ? `<span class="fxerr">${esc(res.err)}</span>` : `<span class="muted">Result</span> <b class="mono">${esc(res.value)}</b>`}</div>
+    <details class="fxhelp" id="fxhelp" ${s.help ? 'open' : ''}><summary data-sh="help">Formula help</summary><div class="small">
+      <p style="margin:0 0 6px">Formulas start with = and use the column letters above each column name. They count every row in the list, even ones a filter hides. Example: <code>${esc(ex)}</code></p>
+      <ul style="margin:0;padding-left:18px">${FN_HELP.map(([, use, what]) => `<li><code>${esc(use)}</code>: ${esc(what)}</li>`).join('')}</ul>
+      <p style="margin:6px 0 0">Match text like "Y", or numbers like "&gt;=24". You can do math with results: <code>=COUNTIF(A:A,"Y")/ROWS()*100</code>.</p></div></details>
+    ${kept ? `<div class="kept"><span class="eyebrow">Your formulas</span><ul>${kept}</ul></div>` : ''}
+    <div class="toolbar shtools">${cfg.tools || ''}${chips ? `<span class="row" style="gap:6px">${chips}<button class="linkbtn small" data-sh="clear">Clear filters</button></span>` : ''}</div>
+    ${menu}
+    <div class="tablewrap sheetwrap" tabindex="0" role="region" aria-label="Line list rows. Tap a column name to sort it."><table class="ll"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>
+    <div class="shstatus small" aria-live="polite"><span class="count">Showing ${rows.length} of ${cfg.rows.length}${cfg.countLine ? ' · ' + cfg.countLine(rows) : ''}</span>${selP && cfg.rowName ? `<span>Row: <b>#${esc(cfg.rowId(selP))} ${esc(cfg.rowName(selP))}</b></span>` : ''}${stat}</div>
+    ${cfg.legend || ''}</div>`;
+}
+
+/* ---------- taps ---------- */
+function bind(getSt, rerender, save) {
+  if (bind.done) return; bind.done = true;
+  document.addEventListener('click', e => {
+    const el = e.target.closest('[data-sh]'); if (!el) return; const st = getSt(); if (!st) return; const s = sh(st);
+    const a = el.dataset.sh, k = el.dataset.k;
+    if (a === 'sort') { if (s.sort && s.sort.k === k) { if (s.sort.d > 0) s.sort.d = -1; else s.sort = null; } else s.sort = { k, d: 1 }; s.cell = k; rerender(); return; }
+    if (a === 'menu') { s.menu = k && s.menu !== k ? k : null; rerender(); return; }
+    if (a === 'pick') { if (el.dataset.v === '') delete s.f[k]; else s.f[k] = el.dataset.v; s.menu = null; rerender(); return; }
+    if (a === 'clear') { s.f = {}; s.menu = null; rerender(); return; }
+    if (a === 'keep') { const v = (s.fx || '').trim(); if (v && !s.kept.includes(v)) { s.kept.push(v); if (s.kept.length > 10) s.kept.shift(); } rerender(); return; }
+    if (a === 'unkeep') { s.kept.splice(+el.dataset.i, 1); rerender(); return; }
+    if (a === 'help') { setTimeout(() => { const d = el.closest('details'); s.help = !!(d && d.open); save(); }, 0); return; }
+    if (a === 'row') { const td = e.target.closest('td'); s.sel = el.dataset.r; s.cell = td ? td.dataset.k : s.cell; rerender(); return; }
+  });
+  document.addEventListener('input', e => {
+    const t = e.target; if (!t.dataset || t.dataset.sh !== 'fx') return; const st = getSt(); if (!st) return; const s = sh(st);
+    s.fx = t.value; save();
+    const out = document.getElementById('fxout'); const keep = document.querySelector('[data-sh="keep"]');
+    if (out && IC.Sheet._last) { const r = evaluate(s.fx, IC.Sheet._last.cols, IC.Sheet._last.rows); out.innerHTML = r.empty ? '<span class="muted">Type a formula to count or average any column.</span>' : r.err ? `<span class="fxerr">${esc(r.err)}</span>` : `<span class="muted">Result</span> <b class="mono">${esc(r.value)}</b>`; if (keep) keep.disabled = r.value == null; }
+  });
+  document.addEventListener('keydown', e => {
+    const t = e.target; if (!t.dataset || t.dataset.sh !== 'fx' || e.key !== 'Enter') return; e.preventDefault();
+    const btn = document.querySelector('[data-sh="keep"]'); if (btn && !btn.disabled) btn.click();
+  });
+}
+// The case calls this instead of html() so the formula bar can recompute as the student types.
+function render(cfg) { IC.Sheet._last = { cols: cfg.cols, rows: cfg.rows }; return html(cfg); }
+IC.Sheet = { html: render, bind, evaluate, letter, shown };
+})(typeof IC !== 'undefined' ? IC : (window.IC = window.IC || {}));
+
+/* Index Case: tips for first-time players, and the offer of the practice case. Load after link.js.
+   Tips: the first time a student opens each app, a short note at the top of the window says what the
+   app is for. "Got it" hides that note; "Turn tips off" hides them all. "Tips" in the taskbar shows the
+   note for the open app again. The start screen has the on/off switch and the practice-case offer.
+   An instructor can set the starting point for a class in the link: tips=off (tips start off; students
+   can still turn them on) and practice=off (no practice-case offer). Nothing here is scored or saved
+   with a run; the switch and the dismissed notes live in this browser only. */
+(function (IC) {
+'use strict';
+const K_ON = 'ic-tips', K_SEEN = 'ic-tips-seen';
+function esc(s) { return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+let q; try { q = new URLSearchParams(location.search); } catch (e) { q = new URLSearchParams(''); }
+const linkTips = (q.get('tips') || '').toLowerCase(), linkPractice = (q.get('practice') || '').toLowerCase();
+function get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+function put(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+function on() { const v = get(K_ON); if (v === 'on') return true; if (v === 'off') return false; return linkTips !== 'off'; }
+function setOn(v) { put(K_ON, v ? 'on' : 'off'); }
+function seen() { try { return JSON.parse(get(K_SEEN) || '{}'); } catch (e) { return {}; } }
+function markSeen(kase, app, v) { const s = seen(); (s[kase] = s[kase] || {})[app] = v; put(K_SEEN, JSON.stringify(s)); }
+const practiceOff = () => linkPractice === 'off';
+
+// What each app is for. A case can replace any of these.
+const TIPS = {
+  desk: ['Your desk', 'The bar along the bottom opens your apps. Your case clock and to-do list sit at the top on a phone and at the right on a bigger screen. Tap Next on the list to open the app you need.'],
+  mail: ['Mail', 'Start with the oldest messages. A Needs reply tag means someone is waiting on a decision from you, and that decision counts. The tabs show only what still needs a reply, or what you haven’t opened.'],
+  forms: ['Case definition', 'Decide who counts as a case before you call anyone. For each sign, choose Must have, Counts toward or Not used, set the time window, then lock it. Every count after that uses it.'],
+  phone: ['Phone', 'Pick how to ask each question. Open questions let people remember on their own; leading ones put words in their mouths.'],
+  ll: ['Line list', 'This works like a spreadsheet. Tap a column name to sort it, the funnel to filter it, and a row to highlight it. The formula bar takes formulas such as =COUNTIF(B:B,"Y").'],
+  graph: ['Epi curve', 'The game draws the curve from your line list. You pick a bin width that shows the shape honestly, then say what the shape means.'],
+  lab: ['Lab portal', 'Results post here when they’re ready. Check them against your case definition.'],
+  tables: ['Analysis', 'The software built this table from your line list. Work one row by hand so you know what the numbers mean, then say what the table shows.'],
+  brief: ['Briefing', 'Your briefing pulls in your own findings. Choose what to tell the health officer and send it before the deadline on your case clock.'],
+  debrief: ['After-action review', 'Your score and what each choice cost or earned. The biggest point losses are at the top.']
+};
+function tip(kase, app, over) {
+  if (!on()) return '';
+  const s = seen()[kase] || {};
+  if (!s.desk && app !== 'debrief') app = 'desk';
+  if (s[app]) return '';
+  const t = (over && over[app]) || TIPS[app]; if (!t) return '';
+  const order = Object.keys(TIPS); const n = order.indexOf(app) + 1;
+  return `<div class="tip" role="note" aria-label="Tip: ${esc(t[0])}"><div><span class="eyebrow">Tip${n > 0 ? ` ${n} of ${order.length}` : ''} · ${esc(t[0])}</span><p>${esc(t[1])}</p></div><div class="row"><button class="btn sm primary" data-tour="ok" data-app="${esc(app)}">Got it</button><button class="btn sm" data-tour="off">Turn tips off</button></div></div>`;
+}
+// The switch and the practice offer, for the start screen.
+function startHTML(kase) {
+  const pr = practiceOff() ? '' : (() => {
+    const p = new URLSearchParams(location.search); p.delete('tips'); p.set('back', kase);
+    return `<div class="note practice"><b>New to outbreak cases?</b> Try the practice case first. It takes about 5 minutes, walks you through every app with hints, and isn’t scored. <a class="btn sm" href="../practice/?${esc(p.toString())}">Open the practice case</a></div>`;
+  })();
+  return `<div class="tourstart">${pr}<label class="tipswitch"><input type="checkbox" data-tour="toggle" ${on() ? 'checked' : ''}> Show a tip the first time I open each app</label></div>`;
+}
+function trayHTML() { return `<button class="trayb" data-tour="again" aria-label="Show the tip for this app">Tips</button>`; }
+function bind(kase, getApp, rerender, toast) {
+  if (bind.done) return; bind.done = true;
+  document.addEventListener('click', e => {
+    const el = e.target.closest('[data-tour]'); if (!el) return; const a = el.dataset.tour;
+    if (a === 'ok') { markSeen(kase, el.dataset.app, true); rerender(); return; }
+    if (a === 'off') { setOn(false); rerender(); if (toast) toast('Tips are off. Tap Tips in the bar to see one again.'); return; }
+    if (a === 'again') { setOn(true); markSeen(kase, getApp() || 'desk', false); rerender(); const t = document.querySelector('.tip'); if (t) { t.setAttribute('tabindex', '-1'); t.focus({ preventScroll: true }); t.scrollIntoView({ block: 'nearest' }); } return; }
+  });
+  document.addEventListener('change', e => { const t = e.target; if (t.dataset && t.dataset.tour === 'toggle') { setOn(t.checked); if (t.checked) { const s = seen(); delete s[kase]; put(K_SEEN, JSON.stringify(s)); } } });
+}
+IC.Tour = { on, setOn, tip, startHTML, trayHTML, bind, practiceOff, TIPS };
+})(typeof IC !== 'undefined' ? IC : (window.IC = window.IC || {}));
+
+/* Index Case: the symptom rows of the case-definition form, shared by every case.
+   One row per sign, with three choices: Must have, Counts toward, Not used. The inputs keep the
+   names the cases already read (data-def="required" / "anyOf", value = the sign), so the case's
+   own scoring and saved runs work as before; "none" takes the sign out of both lists. */
+(function (IC) {
+'use strict';
+function esc(s) { return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+// list: the signs; label(s): their names; d: the case's S.def; dis: 'disabled' once locked; minSel: the "at least N" select.
+function html(list, label, d, dis, minSel, title) {
+  const rows = list.map(s => {
+    const cur = d.required.includes(s) ? 'required' : d.anyOf.includes(s) ? 'anyOf' : 'none';
+    const opt = (v, t) => `<label class="seg${cur === v ? ' on' : ''}"><input type="radio" name="def-${esc(s)}" data-def="${v}" value="${esc(s)}" ${cur === v ? 'checked' : ''} ${dis}><span>${t}</span></label>`;
+    return `<div class="defrow" role="radiogroup" aria-label="${esc(label(s))}"><span class="defname">${esc(label(s))}</span><span class="segs">${opt('required', 'Must have')}${opt('anyOf', 'Counts toward')}${opt('none', 'Not used')}</span></div>`;
+  }).join('');
+  const nReq = d.required.length, nAny = d.anyOf.length;
+  return `<fieldset class="defset"><legend>${esc(title || 'Signs and results')}</legend>
+    <p class="small muted" style="margin:0 0 8px">A case has every sign marked Must have, plus at least the number below of the signs marked Counts toward.</p>
+    <div class="defrows">${rows}</div>
+    <div class="row" style="margin-top:12px"><span>Plus at least</span>${minSel}<span>of the Counts toward signs</span><span class="muted small">(0 means none needed)</span></div>
+    <p class="small" style="margin:8px 0 0" aria-live="polite">Now: <b>${nReq}</b> Must have, <b>${nAny}</b> Counts toward.</p></fieldset>`;
+}
+// The change handler for those radios. Returns true when it handled the event.
+function change(t, def) {
+  if (!t.dataset || !t.dataset.def || t.type !== 'radio') return false;
+  if (!t.checked) return true;
+  const v = t.value;
+  ['required', 'anyOf'].forEach(g => { const i = def[g].indexOf(v); if (i >= 0) def[g].splice(i, 1); });
+  if (t.dataset.def === 'required' || t.dataset.def === 'anyOf') def[t.dataset.def].push(v);
+  return true;
+}
+// Phones: tables marked "stack" show each row as a card; this copies each column's name onto its cells.
+function stack(root) {
+  (root || document).querySelectorAll('table.stack').forEach(t => {
+    const heads = [...t.querySelectorAll('thead th')].map(th => th.textContent.trim());
+    t.querySelectorAll('tbody tr').forEach(tr => [...tr.children].forEach((td, i) => { if (!heads[i]) return; td.setAttribute('data-label', heads[i]); if (!td.querySelector(':scope > .v') && td.childNodes.length) { const v = document.createElement('span'); v.className = 'v'; while (td.firstChild) v.appendChild(td.firstChild); td.appendChild(v); } }));
+  });
+}
+IC.DefRows = { html, change };
+IC.Stack = stack;
+})(typeof IC !== 'undefined' ? IC : (window.IC = window.IC || {}));
+
+(function () {
+'use strict';
+/* Index Case practice run: "The Staff Potluck". A five-minute, unscored walk through every app a case uses,
+   with a hint on each screen and feedback right away. Nothing here is graded or exported.
+   ?back=banquet|hotel|mainstreet sends the student back to that case when they finish. */
+const KEY = 'ic-practice-v1';
+document.documentElement.lang = document.documentElement.lang || 'en';
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const $ = id => document.getElementById(id);
+let q; try { q = new URLSearchParams(location.search); } catch (e) { q = new URLSearchParams(''); }
+const BACKS = { banquet: 'The Banquet', hotel: 'The Hotel', mainstreet: 'Main Street' };
+const back = BACKS[q.get('back')] ? q.get('back') : null;
+const backQuery = (() => { const p = new URLSearchParams(location.search); p.delete('back'); const s = p.toString(); return s ? '?' + s : ''; })();
+const backHref = back ? `../${back}/${backQuery}` : `../${backQuery}`;
+const backName = back ? BACKS[back] : 'the case list';
+
+/* ---------- the outbreak: 24 coworkers at a Friday noon potluck; egg salad sandwiches are the vehicle ---------- */
+const FOODS = [['eggs', 'Egg salad sandwiches', 'Egg'], ['wings', 'Chicken wings', 'Wings'], ['salad', 'Green salad', 'Salad'], ['cake', 'Sheet cake', 'Cake'], ['punch', 'Fruit punch', 'Punch']];
+const SIGNS = [['vomiting', 'Vomiting', 'V'], ['diarrhea', 'Diarrhea', 'D'], ['nausea', 'Nausea', 'N'], ['cramps', 'Stomach cramps', 'Cr'], ['fever', 'Fever', 'F']];
+// [first, last, team, age, signs (letters), onset hours after noon or null, foods eaten (letters: e w s c p)]
+const RAW = [
+  ['Ana', 'Ruiz', 'Billing', 34, 'VNCr', 2, 'ewcp'], ['Ben', 'Okafor', 'IT', 41, 'VDN', 3, 'esc'], ['Cara', 'Lind', 'HR', 29, 'VN', 2, 'ewp'],
+  ['Dev', 'Patel', 'IT', 37, 'DCr', 4, 'ewsc'], ['Eli', 'Moss', 'Front desk', 52, 'VDNCr', 3, 'ecp'], ['Fay', 'Huang', 'Billing', 45, 'VN', 3, 'esp'],
+  ['Gus', 'Novak', 'Facilities', 58, 'VD', 4, 'ewc'], ['Hana', 'Sato', 'HR', 26, 'VNCr', 5, 'escp'], ['Ivan', 'Cole', 'IT', 33, 'DCr', 6, 'ewp'],
+  ['Jo', 'Reyes', 'Front desk', 31, 'N', 5, 'ec'], ['Kai', 'Brooks', 'Billing', 27, '', null, 'ewsp'], ['Lea', 'Fox', 'HR', 39, '', null, 'esc'],
+  ['Max', 'Diaz', 'Facilities', 47, '', null, 'ewc'], ['Nia', 'Grant', 'IT', 30, '', null, 'esp'],
+  ['Omar', 'Haddad', 'Billing', 44, 'VD', 3, 'wsc'], ['Pam', 'Kerr', 'HR', 50, 'N', 4, 'wcp'], ['Quin', 'Vega', 'IT', 24, 'DF', 30, 'wsp'],
+  ['Rae', 'Stone', 'Front desk', 36, '', null, 'wcp'], ['Sid', 'Banks', 'Facilities', 61, '', null, 'sc'], ['Tess', 'Lowe', 'Billing', 28, '', null, 'wp'],
+  ['Uma', 'Rao', 'HR', 42, '', null, 'wsc'], ['Vic', 'Hart', 'IT', 35, '', null, 'scp'], ['Wes', 'Young', 'Facilities', 49, '', null, 'wc'], ['Xia', 'Chen', 'Billing', 32, '', null, 'sp']
+];
+const SL = { V: 'vomiting', D: 'diarrhea', N: 'nausea', Cr: 'cramps', F: 'fever' };
+const FL = { e: 'eggs', w: 'wings', s: 'salad', c: 'cake', p: 'punch' };
+const PEOPLE = RAW.map(([first, last, team, age, sg, onset, fd], i) => {
+  const sym = {}; SIGNS.forEach(([k]) => { sym[k] = false; }); (sg.match(/Cr|[VDNF]/g) || []).forEach(x => { sym[SL[x]] = true; });
+  const p = { id: i + 1, first, last, team, age, sym, onset };
+  FOODS.forEach(([k]) => { p[k] = false; }); fd.split('').forEach(x => { p[FL[x]] = true; });
+  return p;
+});
+
+/* ---------- state ---------- */
+function fresh() { return { app: 'mail', mailOpen: 'p1', mailView: 'list', mailTab: 'all', read: {}, dec: {}, trapSel: {}, def: { required: [], anyOf: [], minAnyOf: 1, windowHours: 0 }, locked: false, ll: { sheet: {} }, count: '', countDone: false, countTries: 0, bin: 0, shape: '', curveDone: false, ar: '', vehicle: '', tabDone: false, tabTries: 0, msg: {} }; }
+let S; try { S = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { S = null; }
+if (!S || !S.def) S = fresh();
+function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
+function toast(msg) { const t = $('toast'); t.textContent = msg; t.hidden = false; clearTimeout(toast._t); toast._t = setTimeout(() => { t.hidden = true; }, 3200); }
+const isCase = p => {
+  if (!S.locked) return false; const d = S.def;
+  if (!d.required.every(s => p.sym[s])) return false;
+  if (d.anyOf.filter(s => p.sym[s]).length < d.minAnyOf) return false;
+  if (!d.required.length && !d.anyOf.length) return false;
+  return p.onset != null && (!d.windowHours || p.onset <= d.windowHours);
+};
+const cases = () => PEOPLE.filter(isCase);
+function arFor(k) { const ate = PEOPLE.filter(p => p[k]), not = PEOPLE.filter(p => !p[k]); const a = ate.filter(isCase).length, c = not.filter(isCase).length; return { n1: ate.length, a, n0: not.length, c, ar1: a / ate.length * 100, ar0: not.length ? c / not.length * 100 : NaN }; }
+
+/* ---------- steps ---------- */
+function steps() {
+  return [
+    ['Read your messages and answer the coworker', !!S.dec.p2, 'mail'],
+    ['Write and lock a case definition', S.locked, 'forms'],
+    ['Count cases with a line list formula', S.countDone, 'll'],
+    ['Pick a bin width and read the epi curve', S.curveDone, 'graph'],
+    ['Find the food with the attack rate table', S.tabDone, 'tables']
+  ];
+}
+const APPS = [['mail', 'Mail', '@', '#1F5FA8'], ['forms', 'Case definition', '☰', '#6B5BA8'], ['ll', 'Line list', '▦', '#2E7D4F'], ['graph', 'Epi curve', '▥', '#5A6876'], ['tables', 'Attack rates', '⊞', '#0E6E80']];
+const HINTS = {
+  mail: 'Messages tagged Needs reply ask you to decide something. In a real case your choice counts. Open the coworker’s message and pick the reply a careful investigator would send.',
+  forms: 'A case definition says who counts. For a quick stomach illness after lunch, try marking Vomiting and Diarrhea as Counts toward, at least 1, within 12 hours. Then lock it.',
+  ll: 'The line list works like a spreadsheet. Each column has a letter above its name. Type a formula in the fx bar, for example =COUNTIFS(Case column,"Y",Egg column,"Y") using the letters you see.',
+  graph: 'The game draws the curve for you. Try each bin width. The best one shows the shape without looking ragged; about a quarter to a third of the typical incubation works well.',
+  tables: 'The software built the table. Work one number by hand so you know what it means: attack rate = cases ÷ everyone in that group × 100. The formula bar in the line list can do the math too.'
+};
+
+/* ---------- views ---------- */
+function win(title, right, body) { return `<div class="titlebar"><span class="dots" aria-hidden="true"><span></span><span></span><span></span></span><span class="wtitle" tabindex="-1">${title}</span>${right ? `<span class="right">${right}</span>` : ''}</div>${body}`; }
+function hint(app) { return `<div class="tip" role="note"><div><span class="eyebrow">Practice hint · step ${APPS.findIndex(a => a[0] === app) + 1} of ${APPS.length}</span><p>${esc(HINTS[app])}</p></div></div>`; }
+function mails() {
+  return [
+    { id: 'p2', from: 'Coworker', av: '#8A5A2B', ini: 'CW', time: 'Fri 4:10 PM', subj: 'It was the punch', trap: true, body: ['Ten of us got sick this afternoon after the potluck. The punch tasted weird to me. Should I tell everyone it was the punch so nobody drinks the leftovers?'] },
+    { id: 'p1', from: 'Supervisor', av: '#6B5BA8', ini: 'SV', time: 'Fri 3:52 PM', subj: 'Practice run: the staff potluck', body: ['This is a practice case. Nothing is scored, and every screen has a hint.', 'Twenty-four of us shared a potluck lunch at noon today. Several people have vomiting and diarrhea. Work out who counts as a case, look at when they got sick, and find the food. Your to-do list shows the steps.'] }
+  ];
+}
+const TRAP = [['lead', 'Thanks. I’ll note the punch as a lead and ask everyone what they ate.', true, 'Right. One person’s theory is a lead, not a finding. Asking everyone the same questions keeps your data fair.'], ['tell', 'Yes, tell everyone it was the punch.', false, 'Naming a food before you look at the data can send people the wrong way, and it’s hard to take back. Note it as a lead and check.'], ['ignore', 'Ignore it. Coworkers aren’t investigators.', false, 'A theory is still worth writing down as a lead. Ignoring people makes them less willing to talk to you later.']];
+function viewMail() {
+  const extra = m => {
+    if (!m.trap) return '';
+    const ch = TRAP.find(o => o[0] === S.dec[m.id]);
+    if (ch) return `<div class="note"><span class="eyebrow">You replied</span><br>${esc(ch[1])}</div><div class="note ${ch[2] ? 'good' : 'warn'}">${esc(ch[3])}</div>${ch[2] ? '<div class="row"><button class="btn primary" data-act="open" data-id="forms">Next: write the case definition</button></div>' : '<div class="row"><button class="btn" data-act="retrap">Try a different reply</button></div>'}`;
+    return `<fieldset><legend>Reply</legend><div style="display:grid;gap:8px">${TRAP.map(o => `<label class="opt"><input type="radio" name="trap" value="${o[0]}" data-trap="p2" ${S.trapSel.p2 === o[0] ? 'checked' : ''}><span>${esc(o[1])}</span></label>`).join('')}</div><div class="row" style="margin-top:10px"><button class="btn primary" data-act="trap" data-id="p2">Send reply</button></div></fieldset>`;
+  };
+  const mb = IC.Mailbox.html({ ms: mails(), S, extra, esc });
+  return win('Mail · Practice', mb.right, hint('mail') + mb.body);
+}
+function viewForms() {
+  const d = S.def; const dis = S.locked ? 'disabled' : '';
+  const minSel = `<select id="minAny" data-defnum="minAnyOf" aria-label="How many Counts toward signs a case needs, at least" ${dis}>${[0, 1, 2].map(n => `<option value="${n}" ${d.minAnyOf === n ? 'selected' : ''}>${n}</option>`).join('')}</select>`;
+  const n = cases().length; const cs = cases();
+  const nauseaOnly = cs.some(p => !p.sym.vomiting && !p.sym.diarrhea), late = cs.some(p => p.onset > 12);
+  const core = PEOPLE.filter(p => (p.sym.vomiting || p.sym.diarrhea) && p.onset <= 12).length;
+  const missed = PEOPLE.filter(p => (p.sym.vomiting || p.sym.diarrhea) && p.onset <= 12 && !isCase(p)).length;
+  const good = !nauseaOnly && !late && !missed;
+  const why = good ? 'That’s a sensible line: it catches everyone with vomiting or diarrhea soon after lunch, and leaves out two people with only mild nausea and one who got sick the next day.'
+    : [missed ? `It misses ${missed} of the ${core} people with vomiting or diarrhea within hours of lunch. A definition that’s too strict loses real cases; try Vomiting and Diarrhea as Counts toward, at least 1.` : '',
+       nauseaOnly ? 'It counts people with only nausea, which is common and vague. Leave Nausea out, or make it Counts toward with at least 2.' : '',
+       late ? 'It counts someone who got sick more than a day later, too late for a food that makes people sick within hours. Try a 12-hour window.' : ''].filter(Boolean).join(' ');
+  const fb = S.locked ? `<div class="note ${good ? 'good' : 'warn'}">Locked. <b class="mono">${n}</b> of the 24 coworkers meet it. ${why}${good ? '' : ' You can change it and lock it again.'}</div>` : '';
+  return win('Forms · Case definition', S.locked ? 'locked' : 'draft', hint('forms') + `<div class="wbody">
+    <div><span class="eyebrow">Practice · case definition</span><h1 style="font-size:24px;margin-top:4px">Who counts as a case?</h1><p class="muted" style="margin:6px 0 0;max-width:64ch">Person: ate at Friday’s potluck. Place: the office. Time: lunch was at noon.</p></div>
+    ${IC.DefRows.html(SIGNS.map(s => s[0]), s => SIGNS.find(x => x[0] === s)[1], d, dis, minSel, 'Signs')}
+    <fieldset><legend id="winLbl">Onset within</legend><div class="row"><select id="winH" data-defnum="windowHours" aria-labelledby="winLbl winAfter" ${dis}><option value="0" ${!d.windowHours ? 'selected' : ''}>Choose…</option>${[6, 12, 24, 48].map(h => `<option value="${h}" ${d.windowHours === h ? 'selected' : ''}>${h} hours</option>`).join('')}</select><span class="muted small" id="winAfter">after lunch, Friday 12:00 PM</span></div></fieldset>
+    ${fb}<div class="row">${S.locked ? `<button class="btn" data-act="unlock">Change it</button><button class="btn primary" data-act="open" data-id="ll">Next: open the line list</button>` : '<button class="btn primary" data-act="lock">Lock the case definition</button>'}</div></div>`);
+}
+function sheetCols() {
+  return [
+    { key: 'id', label: 'ID', cell: p => p.id, freeze: 44 },
+    { key: 'name', label: 'Name', cell: p => `${p.last}, ${p.first}`, freeze: 120 },
+    { key: 'team', label: 'Team', cell: p => p.team },
+    { key: 'age', label: 'Age', cell: p => p.age },
+    { key: 'hours', label: 'Hours', title: 'Hours from lunch to first symptom', cell: p => p.onset == null ? '' : p.onset },
+    ...SIGNS.map(([k, n, s]) => ({ key: k, label: s, title: n, cell: p => p.sym[k] ? 'Y' : '', cls: p => p.sym[k] ? 'y' : '' })),
+    { key: 'case', label: 'Case', cell: p => S.locked ? (isCase(p) ? 'Y' : 'N') : '—', cls: p => isCase(p) ? 'case' : '' },
+    ...FOODS.map(([k, n, s]) => ({ key: k, label: s, title: n, yn: true, cell: p => p[k] ? 'Y' : 'N' }))
+  ];
+}
+function viewLL() {
+  const cols = sheetCols();
+  const L = c => IC.Sheet.letter(cols.findIndex(x => x.key === c));
+  const task = !S.locked ? '<div class="note warn" style="margin:12px">Lock a case definition first. The Case column fills in from it.</div>' :
+    `<section class="food" style="margin:12px;padding:14px;display:grid;gap:10px"><span class="eyebrow">Your task</span><b>How many cases ate the egg salad sandwiches?</b>
+      <p class="small muted" style="margin:0">Type a formula in the fx bar below, then type the answer here.${S.countTries ? ` Case is column ${L('case')} and Egg is column ${L('eggs')}, so try <code>=COUNTIFS(${L('case')}:${L('case')},"Y",${L('eggs')}:${L('eggs')},"Y")</code>.` : ''}</p>
+      <div class="row"><label class="small" style="display:flex;flex-direction:column;gap:4px;font-weight:600">Cases who ate egg salad<input type="text" inputmode="numeric" data-bind="count" value="${esc(S.count)}" style="width:120px" ${S.countDone ? 'readonly' : ''}></label>${S.countDone ? '' : '<button class="btn primary" data-act="count" style="align-self:flex-end">Check</button>'}</div>
+      ${S.msg.count ? `<div class="note ${S.countDone ? 'good' : 'warn'}">${S.msg.count}</div>` : ''}${S.countDone ? '<div class="row"><button class="btn primary" data-act="open" data-id="graph">Next: the epi curve</button></div>' : ''}</section>`;
+  const sheet = IC.Sheet.html({ cols, rows: PEOPLE, st: S.ll, rowId: p => p.id, rowName: p => `${p.first} ${p.last}`, countLine: rows => `Case = Y: <b>${S.locked ? rows.filter(isCase).length : '—'}</b>`, legend: '<div class="small muted" style="padding:8px 14px">Lunch: Friday 12:00 PM. V vomiting · D diarrhea · N nausea · Cr cramps · F fever. Hours = hours from lunch to the first symptom.</div>' });
+  return win('Line list · potluck_linelist', '24 people', hint('ll') + task + sheet);
+}
+function viewGraph() {
+  if (!S.locked) return win('Epi curve', '', hint('graph') + '<div class="wbody"><div class="locked">Lock a case definition first. The curve plots your cases.</div></div>');
+  const bins = [1, 2, 6]; const b = S.bin;
+  const pick = `<div class="row" role="group" aria-label="Bin width">${bins.map(w => `<button class="btn sm ${b === w ? 'primary' : ''}" data-act="bin" data-w="${w}" aria-pressed="${b === w}">${w} h</button>`).join('')}</div>`;
+  let chart = '<div class="locked">Pick a bin width to plot your cases.</div>';
+  if (b) {
+    const n = Math.ceil(12 / b); const counts = Array(n).fill(0); cases().forEach(p => { const i = Math.floor(p.onset / b); if (i < n) counts[i]++; });
+    const max = Math.max(...counts, 1); const H = 220;
+    chart = `<div style="display:flex;gap:8px"><div style="flex:1;min-width:0"><div role="img" aria-label="Epidemic curve in ${b}-hour bins: ${counts.map((c, i) => `${i * b} to ${(i + 1) * b} h: ${c}`).join('; ')}" style="height:${H}px;display:flex;align-items:flex-end;gap:2px;border-left:2px solid var(--fg);border-bottom:2px solid var(--fg)">${counts.map(c => `<div style="flex:1 1 0;height:${c / max * 100}%;background:var(--accent)" title="${c}"></div>`).join('')}</div><div style="display:flex;gap:2px" aria-hidden="true">${counts.map((c, i) => `<span class="mono small" style="flex:1 1 0;text-align:left">${i * b}</span>`).join('')}</div><div class="small muted">Hours after lunch · ${cases().length} cases</div></div></div>`;
+  }
+  const fb = S.msg.curve ? `<div class="note ${S.curveDone ? 'good' : 'warn'}">${S.msg.curve}</div>` : '';
+  const read = b ? `<fieldset><legend>What shape is it?</legend><div style="display:grid;gap:8px">${[['point', 'Point source: everyone was exposed at one time, so the cases rise and fall in one sharp peak'], ['continuous', 'Continuous source: the exposure went on for days'], ['propagated', 'Person to person: waves of cases, one incubation period apart']].map(([v, t]) => `<label class="opt"><input type="radio" name="shape" value="${v}" data-bind="shape" ${S.shape === v ? 'checked' : ''} ${S.curveDone ? 'disabled' : ''}><span>${t}</span></label>`).join('')}</div>${S.curveDone ? '' : '<div class="row" style="margin-top:10px"><button class="btn primary" data-act="curve">Check my reading</button></div>'}</fieldset>` : '';
+  return win('Epi curve · from your line list', b ? b + '-hour bins' : '', hint('graph') + `<div class="wbody"><div><span class="eyebrow">Describe</span><h1 style="font-size:24px;margin-top:4px">When did people get sick?</h1></div>${pick}${chart}${read}${fb}${S.curveDone ? '<div class="row"><button class="btn primary" data-act="open" data-id="tables">Next: the attack rate table</button></div>' : ''}</div>`);
+}
+const f1 = x => isFinite(x) ? x.toFixed(1) : 'not defined';
+function viewTables() {
+  if (!S.locked) return win('Attack rate table', '', hint('tables') + '<div class="wbody"><div class="locked">Lock a case definition first.</div></div>');
+  const rows = FOODS.map(([k, n]) => { const r = arFor(k); const hide = k === 'eggs' && !S.tabDone; return `<tr><th scope="row" style="text-align:left">${n}</th><td class="mono">${r.a} of ${r.n1}</td><td class="mono">${hide ? '?' : f1(r.ar1)}</td><td class="mono">${r.c} of ${r.n0}</td><td class="mono">${f1(r.ar0)}</td></tr>`; }).join('');
+  const e = arFor('eggs');
+  const fb = S.msg.tab ? `<div class="note ${S.tabDone ? 'good' : 'warn'}">${S.msg.tab}</div>` : '';
+  const done = S.tabDone ? `<div class="note good"><b>Practice done.</b> You read your messages, wrote a definition, used a formula, read a curve and found the food. ${back ? `Now head back to ${esc(backName)}. The real case works the same way, with a clock and a score.` : 'Pick a case to start the real thing.'}</div><div class="row"><a class="btn primary" href="${esc(backHref)}">${back ? 'Back to ' + esc(backName) : 'Go to the case list'}</a><button class="btn" data-act="restart">Practice again</button></div>` : '';
+  return win('Attack rate table · built from your line list', '', hint('tables') + `<div class="wbody">
+    <div><span class="eyebrow">Find the food</span><h1 style="font-size:24px;margin-top:4px">Which food made people sick?</h1></div>
+    <div style="overflow-x:auto" tabindex="0" role="region" aria-label="Attack rate table"><table class="lab"><thead><tr><th>Food</th><th>Ate it: cases</th><th>AR %</th><th>Didn’t: cases</th><th>AR %</th></tr></thead><tbody>${rows}</tbody></table></div>
+    <section class="food" style="padding:14px;display:grid;gap:10px"><b>Work the egg salad row by hand</b><p class="small muted" style="margin:0">${e.a} of the ${e.n1} people who ate egg salad are cases. Attack rate = cases ÷ everyone who ate it × 100.</p>
+      <div class="row"><label class="small" style="display:flex;flex-direction:column;gap:4px;font-weight:600">Attack rate, ate egg salad (%)<input type="text" inputmode="decimal" data-bind="ar" value="${esc(S.ar)}" style="width:140px" ${S.tabDone ? 'readonly' : ''}></label>
+      <label class="small" style="display:flex;flex-direction:column;gap:4px;font-weight:600">Most likely food<select data-bind="vehicle" ${S.tabDone ? 'disabled' : ''}><option value="">Choose…</option>${FOODS.map(([k, n]) => `<option value="${k}" ${S.vehicle === k ? 'selected' : ''}>${n}</option>`).join('')}</select></label></div>
+      ${S.tabDone ? '' : '<div class="row"><button class="btn primary" data-act="tab">Check</button></div>'}</section>${fb}${done}</div>`);
+}
+const VIEWS = { mail: viewMail, forms: viewForms, ll: viewLL, graph: viewGraph, tables: viewTables };
+
+/* ---------- frame ---------- */
+function renderBar() {
+  const u = mails().filter(m => !S.read[m.id]).length;
+  $('bar').innerHTML = APPS.map(([id, label, glyph, col]) => `<button class="app" data-act="open" data-id="${id}" ${S.app === id ? 'aria-current="page"' : ''}><span class="ic" style="background:${col}" aria-hidden="true">${glyph}</span>${label}${id === 'mail' && u ? `<span class="badge">${u}</span>` : ''}</button>`).join('') +
+    `<div class="tray"><a class="trayb" href="${esc(backHref)}" style="display:inline-flex;align-items:center;text-decoration:none">Leave practice</a><button class="trayb" data-act="theme" aria-label="Switch light or dark">Light/dark</button></div>`;
+}
+function renderSide() {
+  const ts = steps(); const first = ts.findIndex(t => !t[1]); const done = ts.filter(t => t[1]).length;
+  $('side').innerHTML = `<div class="clockcard"><span class="eyebrow">Practice</span><span class="eyebrow">${done} of ${ts.length}</span><span class="big">No clock today</span><span class="muted small" style="grid-column:1 / -1">Not scored. Take your time.</span></div>` +
+    `<div class="notepad"><h2>Potluck</h2><ul>${ts.map((t, i) => `<li class="${t[1] ? 'done' : i === first ? 'now' : ''}"${t[1] ? '' : ` data-app="${t[2]}"`}>${t[1] ? esc(t[0]) : `<button class="npgo" data-act="open" data-id="${t[2]}">${esc(t[0])}</button>`}</li>`).join('')}</ul></div>` +
+    `<button class="btn sm" data-act="restart" style="align-self:flex-start;background:transparent;color:var(--bar-fg);border-color:rgba(255,255,255,.25)">Start the practice over</button>`;
+  IC.Who.mobile($('side'));
+}
+let lastApp = null;
+function render() {
+  const a = document.activeElement; const keep = a && a.dataset && (a.dataset.sh || a.dataset.bind || a.dataset.def) ? (a.dataset.sh ? `[data-sh="${a.dataset.sh}"]` : a.dataset.bind ? `[data-bind="${a.dataset.bind}"]` : `[data-def="${a.dataset.def}"][value="${CSS.escape(a.value)}"]`) : null;
+  $('win').innerHTML = (VIEWS[S.app] || viewMail)();
+  renderBar(); renderSide(); IC.Stack($('win')); save();
+  if (lastApp !== null && lastApp !== S.app) { const t = $('win').querySelector('.wtitle'); if (t) t.focus({ preventScroll: true }); }
+  else if (keep) { const el = $('win').querySelector(keep); if (el) el.focus({ preventScroll: true }); }
+  lastApp = S.app;
+}
+document.addEventListener('click', e => {
+  const el = e.target.closest('[data-act]'); if (!el) return; const a = el.dataset.act, id = el.dataset.id;
+  if (a === 'open') { S.app = id; render(); $('win').scrollIntoView({ block: 'start' }); return; }
+  if (a === 'mail') { S.app = 'mail'; S.mailOpen = id; S.mailView = 'read'; render(); if (IC.Mailbox.phone()) $('win').scrollIntoView({ block: 'start' }); return; }
+  if (a === 'inbox') { S.mailView = 'list'; render(); return; }
+  if (a === 'mailtab') { S.mailTab = el.dataset.v; render(); return; }
+  if (a === 'theme') { const r = document.documentElement; const dark = r.dataset.theme ? r.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches; r.dataset.theme = dark ? 'light' : 'dark'; return; }
+  if (a === 'trap') { if (!S.trapSel.p2) { toast('Pick a reply first.'); return; } S.dec.p2 = S.trapSel.p2; render(); return; }
+  if (a === 'retrap') { delete S.dec.p2; S.trapSel = {}; render(); return; }
+  if (a === 'lock') { const d = S.def; if (!d.required.length && !d.anyOf.length) { toast('Mark at least one sign as Must have or Counts toward.'); return; } if (!d.windowHours) { toast('Choose how soon after lunch the illness has to start.'); return; } S.locked = true; render(); return; }
+  if (a === 'unlock') { S.locked = false; S.countDone = false; S.curveDone = false; S.tabDone = false; S.msg = {}; render(); return; }
+  if (a === 'count') {
+    const truth = PEOPLE.filter(p => isCase(p) && p.eggs).length; const v = Number(String(S.count).trim());
+    if (v === truth) { S.countDone = true; S.msg.count = `Right: ${truth}. A formula like COUNTIFS saves you counting rows by eye, and it updates if the list changes.`; }
+    else { S.countTries++; S.msg.count = 'Not quite. Check that your formula looks at the Case column and the Egg column, both equal to "Y".'; }
+    render(); return;
+  }
+  if (a === 'bin') { S.bin = +el.dataset.w; render(); return; }
+  if (a === 'curve') {
+    if (!S.shape) { toast('Pick a shape first.'); return; }
+    const goodBin = S.bin === 1;
+    if (S.shape === 'point') { S.curveDone = true; S.msg.curve = `Right: one sharp peak a few hours after lunch, so one shared exposure.${goodBin ? ' One-hour bins suit an illness that starts within hours.' : ' Try 1-hour bins too: with an illness that starts within hours, wide bins squash the whole outbreak into one bar.'}`; }
+    else S.msg.curve = 'Look again: every case began within a few hours of the same lunch, in one peak. That’s what a single shared exposure looks like.';
+    render(); return;
+  }
+  if (a === 'tab') {
+    const e = arFor('eggs'); const v = Number(String(S.ar).replace('%', '').trim()); const okAR = Math.abs(v - e.ar1) <= 0.15;
+    if (okAR && S.vehicle === 'eggs') { S.tabDone = true; S.msg.tab = `Right: ${f1(e.ar1)}% of the people who ate egg salad got sick, against ${f1(e.ar0)}% of those who didn’t. No other food comes close.`; }
+    else { S.tabTries++; S.msg.tab = !okAR ? `Check the attack rate: ${e.a} cases ÷ ${e.n1} people who ate it × 100.` : 'Compare the two attack rates for each food. The vehicle is the food where eating it raises the attack rate the most.'; }
+    render(); return;
+  }
+  if (a === 'restart') { if (el.dataset.confirm !== '1') { el.dataset.confirm = '1'; el.textContent = 'Tap again to start over'; return; } S = fresh(); render(); toast('Practice reset.'); return; }
+});
+document.addEventListener('input', e => { const t = e.target; if (t.dataset.bind && t.type !== 'radio') { S[t.dataset.bind] = t.value; save(); } });
+document.addEventListener('change', e => {
+  const t = e.target;
+  if (IC.DefRows.change(t, S.def)) { render(); return; }
+  if (t.dataset.defnum) { S.def[t.dataset.defnum] = Number(t.value); save(); return; }
+  if (t.dataset.trap) { S.trapSel[t.dataset.trap] = t.value; save(); return; }
+  if (t.dataset.bind && (t.type === 'radio' || t.tagName === 'SELECT')) { S[t.dataset.bind] = t.value; save(); return; }
+});
+IC.Sheet.bind(() => S && S.ll, render, save);
+render();
+})();
+</script>

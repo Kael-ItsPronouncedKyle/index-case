@@ -37,12 +37,14 @@ function mobile(side) {
   const q = sel => side.querySelector(sel);
   const big = q('.clockcard .big'), due = q('.clockcard .muted'), late = q('.clockcard .late');
   const items = [...side.querySelectorAll('.notepad li')];
-  const now = items.find(li => li.classList.contains('now')); const done = items.filter(li => li.classList.contains('done')).length;
+  const now = items.find(li => li.classList.contains('now')); const go = now && now.dataset.app; const done = items.filter(li => li.classList.contains('done')).length;
   const pad = q('.notepad'), who = q('.wholine'), rs = q('[data-act="restart"]');
   const rsHTML = rs ? (() => { const c = rs.cloneNode(true); c.removeAttribute('style'); return c.outerHTML; })() : '';
   const prev = mn.querySelector('details'); const open = prev ? prev.open : false;
-  mn.innerHTML = `<div class="mn-top"><span class="eyebrow">Case clock</span><span class="mono mn-time">${big ? esc(big.textContent) : ''}</span><span class="small">${due ? esc(due.textContent) : ''}</span>${late ? `<span class="small mn-late">${esc(late.textContent)}</span>` : ''}</div>`
-    + (items.length ? `<details class="mn-list"${open ? ' open' : ''}><summary><span>Next: <b>${now ? esc(now.textContent) : 'everything on your list is done'}</b></span><span class="muted small">${done} of ${items.length} done</span></summary><div class="mn-body">${pad ? pad.outerHTML : ''}${who ? who.outerHTML : ''}${rsHTML}</div></details>` : (who ? who.outerHTML : ''));
+  const lab = q('.clockcard .eyebrow');
+  mn.innerHTML = `<div class="mn-top"><span class="eyebrow">${lab ? esc(lab.textContent) : 'Case clock'}</span><span class="mono mn-time">${big ? esc(big.textContent) : ''}</span><span class="small">${due ? esc(due.textContent) : ''}</span>${late ? `<span class="small mn-late">${esc(late.textContent)}</span>` : ''}</div>`
+    + (items.length ? `<details class="mn-list"${open ? ' open' : ''}><summary><span>Next: <b>${now ? esc(now.textContent) : 'everything on your list is done'}</b></span><span class="muted small">${done} of ${items.length} done</span></summary><div class="mn-body">${pad ? pad.outerHTML : ''}${who ? who.outerHTML : ''}${rsHTML}</div></details>`
+    + (go ? `<button class="btn sm primary mn-go" data-act="open" data-id="${esc(go)}">Go to the next step</button>` : '') : (who ? who.outerHTML : ''));
 }
 IC.Who = { slug, current, runKey, attemptsKey, saved, fieldHTML, take, clear, lineHTML, mobile };
 })(typeof IC !== 'undefined' ? IC : (window.IC = window.IC || {}));

@@ -122,6 +122,9 @@ function parseCSV(t) {
   pk.close();
   const pk0 = open('picker', ''); if (!pk0.qa('a.open').every(a => !a.getAttribute('href').includes('?'))) fail('plain picker links changed'); pk0.close();
 
+  // practice case
+  require('./play-practice').play().forEach(fail);
+
   // instructor page
   const it = await instructorTest(csvs);
   it.problems.forEach(fail);

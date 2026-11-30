@@ -5,6 +5,8 @@
      data=<word>            everyone with this link gets the same dataset, chosen by the word
      (no data=)             each student gets a dataset of their own, drawn when they start
      tries=<n>              finished runs allowed at a level in this browser (1 to 20)
+     tips=off               first-time tips start switched off (students can turn them on)
+     practice=off           no offer of the practice case on the start screen
    A link with none of these works exactly as before, except that each student now gets their own dataset.
    Also here: the scoring rubric students see on the start screen. */
 (function (IC) {
@@ -19,6 +21,8 @@ const rawData = (q.get('data') || '').trim().slice(0, 40);
 const data = rawData ? (rawData.toLowerCase() === 'class' ? 'class' : rawData.replace(/[^\w-]/g, '').slice(0, 40) || null) : null;
 const triesN = parseInt(q.get('tries'), 10);
 const tries = isFinite(triesN) && triesN >= 1 && triesN <= 20 ? triesN : null;
+// tips=off starts the first-time tips switched off; practice=off hides the practice-case offer (see tour.js).
+const tipsOff = (q.get('tips') || '').toLowerCase() === 'off', practiceOff = (q.get('practice') || '').toLowerCase() === 'off';
 
 function randomWord() {
   try { const b = new Uint32Array(1); crypto.getRandomValues(b); return b[0].toString(36).slice(0, 6).padStart(6, '0'); }
@@ -37,6 +41,8 @@ function query() {
   if (level) p.set('level', level);
   if (data) p.set('data', data);
   if (tries) p.set('tries', String(tries));
+  if (tipsOff) p.set('tips', 'off');
+  if (practiceOff) p.set('practice', 'off');
   const s = p.toString(); return s ? '?' + s : '';
 }
 function triesLeft(done) { return tries ? Math.max(0, tries - (done || 0)) : Infinity; }

@@ -114,6 +114,8 @@ details > summary { cursor: pointer; font-weight: 600; }
         <label class="f">Level<select id="l-level"><option value="">Students choose</option><option value="ug">Undergraduate</option><option value="mph" selected>MPH</option><option value="mha">MHA</option><option value="epi">Epidemiology major</option></select></label>
         <label class="f">Dataset<select id="l-data"><option value="">Each student gets their own</option><option value="class">Everyone gets the standard one</option><option value="word">Everyone with this link shares one</option></select></label>
         <label class="f" id="l-word-wrap" hidden>Dataset name<input type="text" id="l-word" maxlength="20" value="section1" spellcheck="false"></label>
+        <label class="f">First-time tips<select id="l-tips"><option value="">On (students can turn them off)</option><option value="off">Off (students can turn them on)</option></select></label>
+        <label class="f">Practice case<select id="l-practice"><option value="">Offer it on the start screen</option><option value="off">Don’t offer it</option></select></label>
         <label class="f">Finished runs allowed<select id="l-tries"><option value="">No limit</option><option value="1">1</option><option value="2">2</option><option value="3">3</option></select></label>
       </div>
       <div class="links" id="links" aria-live="polite"></div>
@@ -193,15 +195,17 @@ function query() {
   if (d === 'class') p.set('data', 'class');
   if (d === 'word') p.set('data', ($('l-word').value || 'shared').replace(/[^\w-]/g, '').slice(0, 20) || 'shared');
   if (t) p.set('tries', t);
+  if ($('l-tips').value === 'off') p.set('tips', 'off');
+  if ($('l-practice').value === 'off') p.set('practice', 'off');
   const s = p.toString(); return s ? '?' + s : '';
 }
 function drawLinks() {
   $('l-word-wrap').hidden = $('l-data').value !== 'word';
   const q = query(); const b = base();
-  const rows = [['All three cases', b + q]].concat(CASES.map(([k, n]) => [n, b + k + '/' + q]));
+  const rows = [['All three cases', b + q]].concat(CASES.map(([k, n]) => [n, b + k + '/' + q]), [['Practice case (not scored)', b + 'practice/' + q]]);
   $('links').innerHTML = rows.map(([n, u], i) => `<div class="linkrow"><b>${esc(n)}</b><code id="lk${i}">${esc(u)}</code><button class="btn" type="button" data-copy="lk${i}">Copy</button></div>`).join('');
 }
-['l-level', 'l-data', 'l-word', 'l-tries'].forEach(id => { $(id).addEventListener('input', drawLinks); $(id).addEventListener('change', drawLinks); });
+['l-level', 'l-data', 'l-word', 'l-tries', 'l-tips', 'l-practice'].forEach(id => { $(id).addEventListener('input', drawLinks); $(id).addEventListener('change', drawLinks); });
 document.addEventListener('click', async e => {
   const b = e.target.closest('[data-copy]'); if (!b) return;
   const t = $(b.dataset.copy).textContent;

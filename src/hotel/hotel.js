@@ -219,6 +219,7 @@ function viewStart() {
     <div class="folder" style="max-width:760px"><span class="eyebrow">Case 02 · ${CASE.code}</span><h1 style="font-size:30px;margin:8px 0 6px">The Hotel</h1><p style="margin:0;max-width:60ch">A hospital has three patients with Legionnaires’ disease, and all three stayed at the same hotel in September. More reports are coming in. Too many guests stayed there to interview everyone, so this one is a case-control study.</p></div>
     ${IC.Link.startNoteHTML(IC.Link.level ? runsAt(IC.Link.level) : 0)}
     ${IC.Who.fieldHTML()}
+    ${IC.Tour.startHTML('hotel')}
     <h2 style="font-size:18px">${IC.Link.level ? 'Your level' : 'Pick your level'}</h2>
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px">${shown.map(([k, n, d]) => `<button class="opt" data-act="level" data-v="${k}"${IC.Link.triesLeft(runsAt(k)) <= 0 ? ' disabled aria-disabled="true"' : ''} style="flex-direction:column;align-items:flex-start;text-align:left;background:var(--win);color:var(--fg)"><b style="font-size:17px">${n}</b><span class="small muted">${d}</span>${tries[k] && tries[k].length ? `<span class="small muted">First score: ${tries[k][0].score} · ${tries[k].length} ${tries[k].length === 1 ? 'attempt' : 'attempts'}</span>` : ''}</button>`).join('')}</div>
     <p class="small muted" style="margin:0">Your level stays fixed for this run. Your first score at each level is kept, even if you replay. ${IC.Link.CLOCK_NOTE} The hotel, the people and every number in this case are made up for teaching.</p>
@@ -279,31 +280,31 @@ function renderBar() {
   const u = unread();
   $('bar').innerHTML = APPS.map(([id, label, glyph, col]) =>
     `<button class="app" data-act="open" data-id="${id}" ${S.app === id ? 'aria-current="page"' : ''}><span class="ic" style="background:${col}" aria-hidden="true">${glyph}</span>${label}${id === 'mail' && u ? `<span class="badge">${u}</span>` : ''}</button>`).join('') +
-    `<div class="tray"><button class="trayb" data-act="calc">Calculator</button><button class="trayb" data-act="theme" aria-label="Switch light or dark">Light/dark</button><span class="clk mono">${fmtClock(now())}</span></div>`;
+    `<div class="tray">${IC.Tour.trayHTML()}<button class="trayb" data-act="calc">Calculator</button><button class="trayb" data-act="theme" aria-label="Switch light or dark">Light/dark</button><span class="clk mono">${fmtClock(now())}</span></div>`;
 }
 function notepadHTML() {
   const ts = tasks(); const firstOpen = ts.findIndex(t => !t[1]);
-  return `<div class="notepad"><h2>Kestrel Point</h2><ul>${ts.map((t, i) => `<li class="${t[1] ? 'done' : i === firstOpen ? 'now' : ''}">${esc(t[0])}</li>`).join('')}</ul></div>`;
+  return `<div class="notepad"><h2>Kestrel Point</h2><ul>${ts.map((t, i) => `<li class="${t[1] ? 'done' : i === firstOpen ? 'now' : ''}"${t[1] || !t[2] ? '' : ` data-app="${t[2]}"`}>${t[1] || !t[2] ? esc(t[0]) : `<button class="npgo" data-act="open" data-id="${t[2]}">${esc(t[0])}</button>`}</li>`).join('')}</ul></div>`;
 }
 function renderSide() {
   $('side').innerHTML = `<div class="clockcard"><span class="eyebrow">Case clock</span><span class="eyebrow">Day ${caseDay(S.clock)}</span><span class="big">${fmtClock(now())}</span><span class="muted small" style="grid-column:1 / -1">Briefing due Thu 12:00 PM</span>${!S.brief.sent && now() > DUE ? '<span class="late small">Your briefing is late</span>' : ''}</div>` + notepadHTML() +
     `${IC.Who.lineHTML(S.student)}<button class="btn sm" data-act="restart" style="align-self:flex-start;background:transparent;color:var(--bar-fg);border-color:rgba(255,255,255,.25)">Start the case over</button>`;
   IC.Who.mobile($('side'));
 }
-function win(title, right, body) { return `<div class="titlebar"><span class="dots" aria-hidden="true"><span></span><span></span><span></span></span><span class="wtitle" tabindex="-1">${title}</span>${right ? `<span class="right">${right}</span>` : ''}</div>${body}`; }
+function win(title, right, body) { return `<div class="titlebar"><span class="dots" aria-hidden="true"><span></span><span></span><span></span></span><span class="wtitle" tabindex="-1">${title}</span>${right ? `<span class="right">${right}</span>` : ''}</div>${S.level ? IC.Tour.tip(KEY, S.app) : ''}${body}`; }
 
 function viewMail() {
-  const ms = mails();
-  if (!ms.find(m => m.id === S.mailOpen)) S.mailOpen = ms[0].id;
-  const m = ms.find(x => x.id === S.mailOpen); S.read[m.id] = true;
-  const list = ms.map(x => `<button class="mitem ${S.read[x.id] ? '' : 'unread'}" data-act="mail" data-id="${x.id}" ${x.id === m.id ? 'aria-current="true"' : ''}><span class="from"><b>${esc(x.from)}</b><span class="small muted">${x.time}</span></span><span class="subj">${esc(x.subj)}</span><span class="prev">${esc(x.body[x.body.length - 1])}</span></button>`).join('');
-  let extra = '';
-  if (m.attach) extra += `<div class="row"><span class="note mono">📎 ${m.attach}</span></div>`;
-  if (m.act) extra += `<div class="row"><button class="btn primary" data-act="open" data-id="${m.act[0]}">${m.act[1]}</button></div>`;
-  if (m.id === 'm7') extra += `<div class="row"><button class="btn primary" data-act="open" data-id="brief">Answer it in your briefing</button></div>`;
-  if (m.push) extra += pushbackHTML();
-  if (m.trap) extra += trapHTML(m);
-  return win('Mail · Epidemiology Program', `${unread()} unread`, `<div class="mail"><div class="mlist" id="inbox">${list}</div><article class="mread"><a class="mback linkbtn" href="#inbox">↑ Back to the inbox (${ms.length})</a><h1 style="font-size:22px">${esc(m.subj)}</h1><div class="who"><span class="av" style="background:${m.av}">${m.ini}</span><div><div style="font-weight:600">${esc(m.from)}</div><div class="small muted">to you · ${m.time}</div></div></div>${m.body.map(p => `<p>${esc(p)}</p>`).join('')}${extra}</article></div>`);
+  const extra = m => {
+    let x = '';
+    if (m.attach) x += `<div class="row"><span class="note mono">📎 ${m.attach}</span></div>`;
+    if (m.act) x += `<div class="row"><button class="btn primary" data-act="open" data-id="${m.act[0]}">${m.act[1]}</button></div>`;
+    if (m.id === 'm7') x += `<div class="row"><button class="btn primary" data-act="open" data-id="brief">Answer it in your briefing</button></div>`;
+    if (m.push) x += pushbackHTML();
+    if (m.trap) x += trapHTML(m);
+    return x;
+  };
+  const mb = IC.Mailbox.html({ ms: mails(), S, extra, esc });
+  return win('Mail · Epidemiology Program', mb.right, mb.body);
 }
 function pushbackHTML() {
   const f = truthExp('spa'), st = truthStrat(); const cat = stratCat();
@@ -326,8 +327,7 @@ function viewForms() {
   const res = S.defApplied ? `<div class="note good">Locked ${fmtClock(S.defLockedAt)}, after checking it with your supervisor and the clinic. <b class="mono">${cases().length}</b> of the ${reportsVisible().length} reports in your line list meet it right now. Every later count uses this definition. Reports that don’t meet it sit out the analysis; they aren’t controls.</div>` : (S.defRevised ? '<div class="note warn">You reopened your definition after the lab results. Lock it again, then redo the curve and the tables.</div>' : '');
   return win('Forms · Case definition', S.defApplied ? 'locked' : 'draft', `<div class="wbody">
     <div><span class="eyebrow">Kestrel Point cluster · case definition</span><h1 style="font-size:24px;margin-top:4px">Who counts as a case?</h1><p class="muted" style="margin:6px 0 0;max-width:64ch">Person: stayed at least one night at the Kestrel Point Hotel. Place: the hotel. The clinical picture, the lab evidence and the time window are yours to set. Once you lock it, you judge every report the same way.</p></div>
-    <fieldset><legend>Must have all of these</legend><div class="checks">${CRIT.map(s => chk('required', s)).join('')}</div></fieldset>
-    <fieldset><legend>Plus at least <select id="minAny" data-defnum="minAnyOf" aria-label="How many of these a case needs, at least" ${dis}>${[0, 1, 2, 3].map(n => `<option value="${n}" ${d.minAnyOf === n ? 'selected' : ''}>${n}</option>`).join('')}</select> of these <span class="muted small" style="font-weight:400">(0 means no extra symptoms needed)</span></legend><div class="checks">${CRIT.map(s => chk('anyOf', s)).join('')}</div></fieldset>
+    ${IC.DefRows.html(CRIT, s => CRIT_LABEL[s], d, S.defApplied ? 'disabled' : '', `<select id="minAny" data-defnum="minAnyOf" aria-label="How many of these a case needs, at least" ${dis}>${[0, 1, 2, 3].map(n => `<option value="${n}" ${d.minAnyOf === n ? 'selected' : ''}>${n}</option>`).join('')}</select>`)}
     <fieldset><legend>Timing of first symptoms</legend><div style="display:grid;gap:10px">
       <div class="row"><span id="arrLbl">Began at least</span><select id="minArrive" data-defnum="minAfterArrive" aria-labelledby="arrLbl arrAfter" ${dis}><option value="-1" ${d.minAfterArrive < 0 ? 'selected' : ''}>Choose…</option>${[0, 1, 2, 3].map(n => `<option value="${n}" ${d.minAfterArrive === n ? 'selected' : ''}>${n} ${n === 1 ? 'day' : 'days'}</option>`).join('')}</select><span class="muted small" id="arrAfter">after arriving at the hotel</span></div>
       <div class="row"><span id="leaveLbl">and no more than</span><select id="maxLeave" data-defnum="maxAfterLeave" aria-labelledby="leaveLbl leaveAfter" ${dis}><option value="0" ${!d.maxAfterLeave ? 'selected' : ''}>Choose…</option>${[7, 10, 14, 21, 28].map(n => `<option value="${n}" ${d.maxAfterLeave === n ? 'selected' : ''}>${n} days</option>`).join('')}</select><span class="muted small" id="leaveAfter">after leaving it</span></div></div></fieldset>
@@ -366,33 +366,32 @@ function viewPhone() {
 }
 function cap(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
 
-function llRows() {
-  const f = S.ll.filters;
-  let rows = reportsVisible().concat(controlsReady() ? controls() : []);
-  rows = rows.filter(p => {
-    if (f.kind === 'report' && p.kind !== 'report') return false; if (f.kind === 'control' && p.kind !== 'control') return false;
-    if (f.case === 'Y' && !p.isCase) return false; if (f.case === 'N' && p.isCase) return false;
-    for (const [k] of EXPOS) { if (f[k] === 'Y' && !p[k]) return false; if (f[k] === 'N' && p[k]) return false; }
-    return true;
-  });
-  return rows;
-}
 function viewLL() {
-  const f = S.ll.filters; const rows = llRows();
-  if (S.ll.sort === 'onset') rows.sort((a, b) => (a.onset == null ? 999 : a.onset) - (b.onset == null ? 999 : b.onset)); else rows.sort((a, b) => a.id - b.id);
-  const sel = (k, label) => `<label>${label}<select data-filter="${k}"><option value="">Any</option><option value="Y" ${f[k] === 'Y' ? 'selected' : ''}>Y</option><option value="N" ${f[k] === 'N' ? 'selected' : ''}>N</option></select></label>`;
-  const nCase = rows.filter(p => p.isCase).length;
   const yn = v => v === 1 ? 'Pos' : v === 0 ? 'Neg' : '';
-  const head = `<tr><th>ID</th><th>Name</th><th>Source</th><th>Age</th><th>Stay</th>${isE() ? '<th>Week</th>' : ''}<th>Onset</th>${S.ll.gap ? '<th>Days after leaving</th>' : ''}${CRIT.filter(c => c !== 'ua' && c !== 'cx').map(s => `<th title="${CRIT_LABEL[s]}">${CRIT_SHORT[s]}</th>`).join('')}<th title="Urine antigen">UAT</th><th title="Culture">Cx</th><th>Case</th>${EXPOS.map(([k]) => `<th>${EXSHORT[k]}</th>`).join('')}</tr>`;
-  const body = rows.map(p => `<tr class="${p.outstate || p.dup ? 'new' : ''}"><td>${p.id}</td><td>${esc(p.last)}, ${esc(p.first)}</td><td>${esc(p.source)}</td><td>${p.age}</td><td>${stay(p)}</td>${isE() ? `<td>${p.week}</td>` : ''}<td>${p.onset != null ? dl(p.onset) : ''}</td>${S.ll.gap ? `<td>${p.onset != null ? p.onset - p.checkout : ''}</td>` : ''}${CRIT.filter(c => c !== 'ua' && c !== 'cx').map(s => `<td class="${p.sym[s] ? 'y' : ''}">${p.sym[s] ? 'Y' : ''}</td>`).join('')}<td class="${p.ua === 1 ? 'y' : ''}">${yn(p.ua)}</td><td class="${p.cx === 1 ? 'y' : ''}">${yn(p.cx)}</td><td class="${p.isCase ? 'case' : ''}">${p.kind === 'control' ? 'Ctl' : S.defApplied ? (p.isCase ? 'Y' : 'N') : '—'}</td>${EXPOS.map(([k]) => `<td>${p[k] ? 'Y' : 'N'}</td>`).join('')}</tr>`).join('');
-  const total = reportsVisible().length + (controlsReady() ? controls().length : 0);
-  return win('Line list · kestrel_linelist', `${total} people`, `<h1 class="sr-only">Line list</h1><div class="toolbar"><label>Type<select data-filter="kind"><option value="">All</option><option value="report" ${f.kind === 'report' ? 'selected' : ''}>Reports</option><option value="control" ${f.kind === 'control' ? 'selected' : ''}>Controls</option></select></label><label>Case<select data-filter="case"><option value="">Any</option><option value="Y" ${f.case === 'Y' ? 'selected' : ''}>Y</option><option value="N" ${f.case === 'N' ? 'selected' : ''}>N</option></select></label>${EXPOS.map(([k, n]) => sel(k, n)).join('')}<label>Sort<select data-sort="1"><option value="id">ID</option><option value="onset" ${S.ll.sort === 'onset' ? 'selected' : ''}>Onset</option></select></label><label style="flex-direction:row;align-items:center;gap:6px;min-height:34px"><input type="checkbox" data-gap="1" ${S.ll.gap ? 'checked' : ''}>Days after leaving</label><span class="count">Showing ${rows.length} · Case = Y: <b>${S.defApplied ? nCase : '—'}</b></span></div>
-  ${S.defApplied ? '' : '<div class="note warn" style="margin:12px">The Case column fills in once you lock a case definition.</div>'}
-  ${controlsReady() ? '' : '<div class="note" style="margin:12px">Controls appear here once the field team finishes calling them.</div>'}
-  <div class="tablewrap" tabindex="0" role="region" aria-label="Line list rows"><table class="ll"><thead>${head}</thead><tbody>${body}</tbody></table></div>
-  <div class="small muted" style="padding:8px 14px">Pn pneumonia on X-ray · F fever · C cough · SOB shortness of breath · My muscle aches · H headache · D diarrhea · Cn confusion · UAT Legionella urine antigen · Cx Legionella culture (blank = not done). Exposures are from the questionnaire. Highlighted rows were added after the first list.</div>`);
+  const cols = [
+    { key: 'id', label: 'ID', cell: p => p.id, freeze: 44 },
+    { key: 'name', label: 'Name', cell: p => `${p.last}, ${p.first}`, freeze: 132 },
+    { key: 'type', label: 'Type', cell: p => p.kind === 'control' ? 'Control' : 'Report' },
+    { key: 'source', label: 'Source', cell: p => p.source },
+    { key: 'age', label: 'Age', cell: p => p.age },
+    { key: 'stay', label: 'Stay', cell: p => stay(p), sort: p => p.checkin },
+    ...(isE() ? [{ key: 'week', label: 'Week', cell: p => p.week }] : []),
+    { key: 'onset', label: 'Onset', title: 'Onset of first symptom', cell: p => p.onset != null ? dl(p.onset) : '', sort: p => p.onset != null ? p.onset : '' },
+    ...(S.ll.gap ? [{ key: 'gap', label: 'Days after leaving', cell: p => p.onset != null ? p.onset - p.checkout : '' }] : []),
+    ...CRIT.filter(c => c !== 'ua' && c !== 'cx').map(s => ({ key: s, label: CRIT_SHORT[s], title: CRIT_LABEL[s], cell: p => p.sym[s] ? 'Y' : '', cls: p => p.sym[s] ? 'y' : '' })),
+    { key: 'ua', label: 'UAT', title: 'Urine antigen', cell: p => yn(p.ua), cls: p => p.ua === 1 ? 'y' : '' },
+    { key: 'cx', label: 'Cx', title: 'Culture', cell: p => yn(p.cx), cls: p => p.cx === 1 ? 'y' : '' },
+    { key: 'case', label: 'Case', cell: p => p.kind === 'control' ? 'Ctl' : S.defApplied ? (p.isCase ? 'Y' : 'N') : '—', cls: p => p.isCase ? 'case' : '' },
+    ...EXPOS.map(([k, n]) => ({ key: k, label: EXSHORT[k], title: n, yn: true, cell: p => p[k] ? 'Y' : 'N' }))
+  ];
+  const all = reportsVisible().concat(controlsReady() ? controls() : []);
+  const sheet = IC.Sheet.html({ cols, rows: all, st: S.ll, rowId: p => p.id, rowName: p => `${p.first} ${p.last}`, rowCls: p => p.outstate || p.dup ? 'new' : '',
+    countLine: rows => `Case = Y: <b>${S.defApplied ? rows.filter(p => p.isCase).length : '—'}</b>`,
+    tools: `<label class="shcheck"><input type="checkbox" data-gap="1" ${S.ll.gap ? 'checked' : ''}>Days after leaving column</label>`,
+    legend: '<div class="small muted" style="padding:8px 14px">Pn pneumonia on X-ray · F fever · C cough · SOB shortness of breath · My muscle aches · H headache · D diarrhea · Cn confusion · UAT Legionella urine antigen · Cx Legionella culture (blank = not done). Exposures are from the questionnaire. Highlighted rows were added after the first list.</div>' });
+  return win('Line list · kestrel_linelist', `${all.length} people`, `<h1 class="sr-only">Line list</h1>${S.defApplied ? '' : '<div class="note warn" style="margin:12px">The Case column fills in once you lock a case definition.</div>'}
+  ${controlsReady() ? '' : '<div class="note" style="margin:12px">Controls appear here once the field team finishes calling them.</div>'}${sheet}`);
 }
-
 function viewGraph() {
   if (!S.defApplied || S.call.step < 3) return win('Epi curve', '', `<div class="wbody"><div class="locked">You need a locked case definition and your first interview done before the curve means anything.</div></div>`);
   const c = S.curve; const bin = c.bin || 0;
@@ -437,7 +436,7 @@ function viewLab() {
   const missed = posted && S.defApplied ? isol.filter(p => !p.isCase) : [];
   const canRevise = S.curve.readDone && !S.tab.read && !S.defRevised;
   const missNote = missed.length ? `<div class="note warn">${missed.map(p => '#' + p.id).join(', ')} grew <i>Legionella</i> but ${missed.length === 1 ? 'doesn’t' : 'don’t'} meet your case definition.${canRevise ? ' You can reopen the definition once. It costs an hour, and you’ll redo the curve and the tables.' : ''}</div>${canRevise ? '<div class="row"><button class="btn" data-act="revisedef">Reopen my case definition</button></div>' : ''}` : '';
-  const clinical = `<h1 style="font-size:22px">Patient specimens</h1><div style="overflow-x:auto" tabindex="0" role="region" aria-label="Patient specimen results"><table class="lab"><thead><tr><th>Specimen</th><th>Line list ID</th><th>Type</th><th>Culture</th><th>Serogroup</th><th>Status</th></tr></thead><tbody>${rows}</tbody></table></div>
+  const clinical = `<h1 style="font-size:22px">Patient specimens</h1><div style="overflow-x:auto" tabindex="0" role="region" aria-label="Patient specimen results"><table class="lab stack"><thead><tr><th>Specimen</th><th>Line list ID</th><th>Type</th><th>Culture</th><th>Serogroup</th><th>Status</th></tr></thead><tbody>${rows}</tbody></table></div>
     ${missNote}
     ${posted ? (S.labSeen ? '<div class="note good">Added to your case file: every sputum culture grew <i>Legionella pneumophila</i> serogroup 1. Isolates are stored for comparison with environmental samples.</div>' : '<div class="row"><button class="btn primary" data-act="labseen">Add results to the case file</button></div>') : '<div class="note">Culture results post here. Keep working the case.</div>'}`;
   let env;
@@ -454,7 +453,7 @@ function viewLab() {
     if (S.env.done) rd = `<div class="note ${S.pts.envRead >= 8 ? 'good' : 'warn'}">${S.env.msg}</div>`;
     else if (!spaIn) rd = `<div class="note warn">You didn’t sample the spa. Nothing here can speak to it, and a new round won’t be back before the briefing.</div><div class="row"><button class="btn primary" data-act="envread" data-v="none">Add results to the case file</button></div>`;
     else rd = `<fieldset><legend>What do these results tell you?</legend><div style="display:grid;gap:8px">${shuffled(ER, 'er').map(([v, t]) => `<label class="opt"><input type="radio" name="envread" value="${v}" data-bind="env.read" ${S.env.read === v ? 'checked' : ''}><span>${t}</span></label>`).join('')}</div><div class="row" style="margin-top:10px"><button class="btn primary" data-act="envread">Add results to the case file</button></div></fieldset>`;
-    env = `<h2 style="font-size:20px">Environmental samples · PCR screen</h2><div style="overflow-x:auto" tabindex="0" role="region" aria-label="Environmental sample results"><table class="lab"><thead><tr><th>Site</th><th>Result</th><th>Status</th></tr></thead><tbody>${er}</tbody></table></div>${rd}`;
+    env = `<h2 style="font-size:20px">Environmental samples · PCR screen</h2><div style="overflow-x:auto" tabindex="0" role="region" aria-label="Environmental sample results"><table class="lab stack"><thead><tr><th>Site</th><th>Result</th><th>Status</th></tr></thead><tbody>${er}</tbody></table></div>${rd}`;
   }
   return win('Lab portal', 'State Public Health Laboratory', `<div class="labband"><span>STATE PUBLIC HEALTH LABORATORY</span><span style="margin-left:auto;font-weight:500">Outbreak ref ${CASE.code}</span></div><div class="wbody">${clinical}${env}</div>`);
 }
@@ -471,7 +470,7 @@ function viewTables() {
   }).join('');
   const cards = EXPOS.map(([k, n]) => {
     const tr = truthExp(k); const hide = k === HAND && !T.done;
-    return `<div class="arcard"><b>${n}</b><div class="arl"><span class="muted">Cases exposed</span><span class="mono">${tr.t.a} of ${tr.t.a + tr.t.c} · ${tr.pc.toFixed(1)}%</span></div><div class="arl"><span class="muted">Controls exposed</span><span class="mono">${tr.t.b} of ${tr.t.b + tr.t.d} · ${tr.pk.toFixed(1)}%</span></div><div class="arl"><span class="muted">Odds ratio</span><span class="mono"><b>${hide ? '?' : f2(tr.or)}</b>${ci ? ` <span class="muted">(${hide ? '?' : f2(tr.lo) + ' to ' + f2(tr.hi)})</span>` : ''}</span></div></div>`;
+    return `<details class="arcard"><summary><b>${n}</b><span class="mono">OR ${hide ? '?' : f2(tr.or)}</span></summary><div class="arl"><span class="muted">Cases exposed</span><span class="mono">${tr.t.a} of ${tr.t.a + tr.t.c} · ${tr.pc.toFixed(1)}%</span></div><div class="arl"><span class="muted">Controls exposed</span><span class="mono">${tr.t.b} of ${tr.t.b + tr.t.d} · ${tr.pk.toFixed(1)}%</span></div><div class="arl"><span class="muted">Odds ratio</span><span class="mono"><b>${hide ? '?' : f2(tr.or)}</b>${ci ? ` <span class="muted">(${hide ? '?' : f2(tr.lo) + ' to ' + f2(tr.hi)})</span>` : ''}</span></div></details>`;
   }).join('');
   const table = `<div class="arcards">${cards}</div><div class="artable" style="overflow-x:auto" tabindex="0" role="region" aria-label="Case-control table"><table class="lab"><thead><tr><th scope="col"><span class="sr-only">Exposure</span></th><th colspan="2" scope="colgroup">Cases (${nCa})</th><th colspan="2" scope="colgroup">Controls (${nCo})</th><th scope="col"><span class="sr-only">Odds ratio</span></th>${ci ? '<th scope="col"><span class="sr-only">Confidence interval</span></th>' : ''}</tr><tr><th>Exposure</th><th>Exposed</th><th>%</th><th>Exposed</th><th>%</th><th>OR</th>${ci ? '<th>95% CI</th>' : ''}</tr></thead><tbody>${rows}</tbody></table></div>`;
   const t0 = truthExp(HAND).t;
@@ -765,7 +764,7 @@ const VIEWS = { mail: viewMail, forms: viewForms, phone: viewPhone, ll: viewLL, 
 function focusKey(el) {
   if (!el || el === document.body || !el.closest) return null;
   const d = el.dataset || {}; const zone = el.closest('#bar') ? '#bar' : el.closest('#win') ? '#win' : null; if (!zone) return null;
-  const attrs = ['act', 'id', 'v', 'w', 'bind', 'def', 'defnum', 'filter', 'sort', 'gap', 'rec', 'bud', 'excl', 'trap', 'key', 'site'];
+  const attrs = ['act', 'id', 'v', 'w', 'sh', 'k', 'tour', 'app', 'bind', 'def', 'defnum', 'filter', 'sort', 'gap', 'rec', 'bud', 'excl', 'trap', 'key', 'site'];
   let sel = attrs.filter(a => d[a] !== undefined).map(a => `[data-${a}="${CSS.escape(d[a])}"]`).join('');
   if (el.name) sel += `[name="${CSS.escape(el.name)}"]`;
   if (el.type === 'radio' || el.type === 'checkbox') sel += `[value="${CSS.escape(el.value)}"]`;
@@ -781,6 +780,7 @@ function render() {
   $('win').innerHTML = !S.level ? viewStart() : (VIEWS[S.app] || viewMail)();
   renderBar(); renderSide();
   renderCalc();
+  IC.Stack($('win'));
   save();
   const fresh = [...$('win').querySelectorAll('.note, .b.them')].filter(n => !oldNotes.has(n.textContent));
   const changed = lastView !== null && view !== lastView; lastView = view;
@@ -951,7 +951,7 @@ function sendBrief() {
   const bl = S.brief.bottom.toLowerCase();
   S.pts.bottom = (/spa|hot ?tub|whirlpool|jacuzzi/.test(bl) ? 1 : 0) + (/clos|shut|drain|disinfect|clean/.test(bl) ? 1 : 0);
   advance(at(3, 10, 30)); S.brief.sentAt = now(); S.pts.late = S.brief.sentAt > DUE ? -4 : 0;
-  S.brief.sent = true; S.app = 'mail'; S.mailOpen = 'm8'; toast('Briefing sent. The health officer replied.'); render();
+  S.brief.sent = true; S.app = 'mail'; S.mailOpen = 'm8'; S.mailView = 'read'; toast('Briefing sent. The health officer replied.'); render();
 }
 function sendPush() {
   if (!S.brief.push) { toast('Pick a reply.'); return; }
@@ -965,7 +965,9 @@ document.addEventListener('click', e => {
   const el = e.target.closest('[data-act]'); if (!el) return;
   const a = el.dataset.act, id = el.dataset.id;
   if (a === 'open') { S.app = id; if (id === 'debrief') S.read.m9 = true; render(); $('win').scrollIntoView({ block: 'start' }); return; }
-  if (a === 'mail') { S.app = 'mail'; S.mailOpen = id; render(); if (window.matchMedia && matchMedia('(max-width: 900px)').matches) { const r = document.querySelector('.mread'); if (r) r.scrollIntoView({ block: 'start' }); } return; }
+  if (a === 'mail') { S.app = 'mail'; S.mailOpen = id; S.mailView = 'read'; render(); if (IC.Mailbox.phone()) $('win').scrollIntoView({ block: 'start' }); return; }
+  if (a === 'inbox') { S.mailView = 'list'; render(); $('win').scrollIntoView({ block: 'start' }); return; }
+  if (a === 'mailtab') { S.mailTab = el.dataset.v; render(); return; }
   if (a === 'calc') { S.calcOpen = !S.calcOpen; render(); if (S.calcOpen) { const i = $('calcin'); if (i) i.focus(); } return; }
   if (a === 'theme') { const r = document.documentElement; const dark = r.dataset.theme ? r.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches; r.dataset.theme = dark ? 'light' : 'dark'; return; }
   if (a === 'lockdef') return lockDef();
@@ -1001,6 +1003,7 @@ document.addEventListener('input', e => {
 });
 document.addEventListener('change', e => {
   const t = e.target;
+  if (IC.DefRows.change(t, S.def)) { render(); save(); return; }
   if (t.dataset.def) { const arr = S.def[t.dataset.def]; const i = arr.indexOf(t.value); if (t.checked && i < 0) arr.push(t.value); if (!t.checked && i >= 0) arr.splice(i, 1); if (t.dataset.def === 'required') { const j = S.def.anyOf.indexOf(t.value); if (t.checked && j >= 0) S.def.anyOf.splice(j, 1); render(); } save(); return; }
   if (t.dataset.defnum) { S.def[t.dataset.defnum] = Number(t.value); save(); return; }
   if (t.dataset.filter) { S.ll.filters[t.dataset.filter] = t.value; render(); return; }
@@ -1015,5 +1018,7 @@ document.addEventListener('change', e => {
 });
 document.addEventListener('keydown', e => { if (e.target.id === 'calcin' && e.key === 'Enter') { const r = calcEval(S.calcExpr); if (isFinite(r)) { S.calcExpr = String(Math.round(r * 10000) / 10000); renderCalc(); save(); } } });
 
+IC.Sheet.bind(() => S && S.ll, render, save);
+IC.Tour.bind(KEY, () => S && S.app, render, toast);
 render();
 })();

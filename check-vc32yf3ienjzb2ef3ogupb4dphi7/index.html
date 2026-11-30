@@ -159,6 +159,11 @@ p { margin: 0; }
             <a class="open" href="mainstreet/">Open Main Street<svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3H3v10h10v-3"/><path d="M9 3h4v4"/><path d="M13 3 7 9"/></svg></a>
           </article>
         </li>
+        <li class="slot" id="practice-slot">
+          <h2>New here? Try the practice case</h2>
+          <p>A five-minute office potluck outbreak that walks you through every app with hints. It isn’t scored.</p>
+          <p><a class="open" href="practice/">Open the practice case</a></p>
+        </li>
         <li class="slot">
           <h2>More cases on the way</h2>
           <p>New outbreaks will be filed here as they’re ready.</p>
@@ -195,7 +200,8 @@ p { margin: 0; }
 /* Carry an instructor's link settings (level, data, tries) from this page into each case. */
 (function () {
   var q; try { q = new URLSearchParams(location.search); } catch (e) { return; }
-  var keep = new URLSearchParams(); ['level', 'data', 'tries'].forEach(function (k) { var v = q.get(k); if (v) keep.set(k, v.slice(0, 40)); });
+  var keep = new URLSearchParams(); ['level', 'data', 'tries', 'tips', 'practice'].forEach(function (k) { var v = q.get(k); if (v) keep.set(k, v.slice(0, 40)); });
+  if ((q.get('practice') || '').toLowerCase() === 'off') { var ps = document.getElementById('practice-slot'); if (ps) ps.hidden = true; }
   var s = keep.toString(); if (!s) return;
   document.querySelectorAll('a.open').forEach(function (a) { a.setAttribute('href', a.getAttribute('href').split('?')[0] + '?' + s); });
   var names = { ug: 'Undergraduate', mph: 'MPH', mha: 'MHA', epi: 'Epidemiology major' };

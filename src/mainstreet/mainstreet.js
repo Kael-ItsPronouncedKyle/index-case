@@ -232,6 +232,7 @@ function viewStart() {
     <div class="folder" style="max-width:760px"><span class="eyebrow">Case 03 · ${CASE.code}</span><h1 style="font-size:30px;margin:8px 0 6px">Main Street</h1><p style="margin:0;max-width:60ch">A clinic in a small town is seeing dozens of people with Salmonella, and nearly all of them ate out in town in the days before. Something like it happened a couple of weeks ago, and it was written off. Too many people ate at too many places to interview everyone, so this one is a case-control study.</p></div>
     ${IC.Link.startNoteHTML(IC.Link.level ? runsAt(IC.Link.level) : 0)}
     ${IC.Who.fieldHTML()}
+    ${IC.Tour.startHTML('mainstreet')}
     <h2 style="font-size:18px">${IC.Link.level ? 'Your level' : 'Pick your level'}</h2>
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px">${shown.map(([k, n, d]) => `<button class="opt" data-act="level" data-v="${k}"${IC.Link.triesLeft(runsAt(k)) <= 0 ? ' disabled aria-disabled="true"' : ''} style="flex-direction:column;align-items:flex-start;text-align:left;background:var(--win);color:var(--fg)"><b style="font-size:17px">${n}</b><span class="small muted">${d}</span>${tries[k] && tries[k].length ? `<span class="small muted">First score: ${tries[k][0].score} · ${tries[k].length} ${tries[k].length === 1 ? 'attempt' : 'attempts'}</span>` : ''}</button>`).join('')}</div>
     <p class="small muted" style="margin:0">Your level stays fixed for this run. Your first score at each level is kept, even if you replay. ${IC.Link.CLOCK_NOTE} The town, the restaurants, the people and every number in this case are made up for teaching.</p>
@@ -308,31 +309,31 @@ function renderBar() {
   const u = unread();
   $('bar').innerHTML = APPS.map(([id, label, glyph, col]) =>
     `<button class="app" data-act="open" data-id="${id}" ${S.app === id ? 'aria-current="page"' : ''}><span class="ic" style="background:${col}" aria-hidden="true">${glyph}</span>${label}${id === 'mail' && u ? `<span class="badge">${u}</span>` : ''}</button>`).join('') +
-    `<div class="tray"><button class="trayb" data-act="calc">Calculator</button><button class="trayb" data-act="theme" aria-label="Switch light or dark">Light/dark</button><span class="clk mono">${fmtClock(now())}</span></div>`;
+    `<div class="tray">${IC.Tour.trayHTML()}<button class="trayb" data-act="calc">Calculator</button><button class="trayb" data-act="theme" aria-label="Switch light or dark">Light/dark</button><span class="clk mono">${fmtClock(now())}</span></div>`;
 }
 function notepadHTML() {
   const ts = tasks(); const firstOpen = ts.findIndex(t => !t[1]);
-  return `<div class="notepad"><h2>Harlow Bend</h2><ul>${ts.map((t, i) => `<li class="${t[1] ? 'done' : i === firstOpen ? 'now' : ''}">${esc(t[0])}</li>`).join('')}</ul></div>`;
+  return `<div class="notepad"><h2>Harlow Bend</h2><ul>${ts.map((t, i) => `<li class="${t[1] ? 'done' : i === firstOpen ? 'now' : ''}"${t[1] || !t[2] ? '' : ` data-app="${t[2]}"`}>${t[1] || !t[2] ? esc(t[0]) : `<button class="npgo" data-act="open" data-id="${t[2]}">${esc(t[0])}</button>`}</li>`).join('')}</ul></div>`;
 }
 function renderSide() {
   $('side').innerHTML = `<div class="clockcard"><span class="eyebrow">Case clock</span><span class="eyebrow">Day ${caseDay(S.clock)}</span><span class="big">${fmtClock(now())}</span><span class="muted small" style="grid-column:1 / -1">Briefing due Thu 12:00 PM</span>${!S.brief.sent && now() > DUE ? '<span class="late small">Your briefing is late</span>' : ''}</div>` + notepadHTML() +
     `${IC.Who.lineHTML(S.student)}<button class="btn sm" data-act="restart" style="align-self:flex-start;background:transparent;color:var(--bar-fg);border-color:rgba(255,255,255,.25)">Start the case over</button>`;
   IC.Who.mobile($('side'));
 }
-function win(title, right, body) { return `<div class="titlebar"><span class="dots" aria-hidden="true"><span></span><span></span><span></span></span><span class="wtitle" tabindex="-1">${title}</span>${right ? `<span class="right">${right}</span>` : ''}</div>${body}`; }
+function win(title, right, body) { return `<div class="titlebar"><span class="dots" aria-hidden="true"><span></span><span></span><span></span></span><span class="wtitle" tabindex="-1">${title}</span>${right ? `<span class="right">${right}</span>` : ''}</div>${S.level ? IC.Tour.tip(KEY, S.app) : ''}${body}`; }
 
 function viewMail() {
-  const ms = mails();
-  if (!ms.find(m => m.id === S.mailOpen)) S.mailOpen = ms[0].id;
-  const m = ms.find(x => x.id === S.mailOpen); S.read[m.id] = true;
-  const list = ms.map(x => `<button class="mitem ${S.read[x.id] ? '' : 'unread'}" data-act="mail" data-id="${x.id}" ${x.id === m.id ? 'aria-current="true"' : ''}><span class="from"><b>${esc(x.from)}</b><span class="small muted">${x.time}</span></span><span class="subj">${esc(x.subj)}</span><span class="prev">${esc(x.body[x.body.length - 1])}</span></button>`).join('');
-  let extra = '';
-  if (m.attach) extra += `<div class="row"><span class="note mono">📎 ${m.attach}</span></div>`;
-  if (m.act) extra += `<div class="row"><button class="btn primary" data-act="open" data-id="${m.act[0]}">${m.act[1]}</button></div>`;
-  if (m.id === 'm7') extra += `<div class="row"><button class="btn primary" data-act="open" data-id="brief">Answer it in your briefing</button></div>`;
-  if (m.push) extra += pushbackHTML();
-  if (m.trap) extra += trapHTML(m);
-  return win('Mail · Epidemiology Program', `${unread()} unread`, `<div class="mail"><div class="mlist" id="inbox">${list}</div><article class="mread"><a class="mback linkbtn" href="#inbox">↑ Back to the inbox (${ms.length})</a><h1 style="font-size:22px">${esc(m.subj)}</h1><div class="who"><span class="av" style="background:${m.av}">${m.ini}</span><div><div style="font-weight:600">${esc(m.from)}</div><div class="small muted">to you · ${m.time}</div></div></div>${m.body.map(p => `<p>${esc(p)}</p>`).join('')}${extra}</article></div>`);
+  const extra = m => {
+    let x = '';
+    if (m.attach) x += `<div class="row"><span class="note mono">📎 ${m.attach}</span></div>`;
+    if (m.act) x += `<div class="row"><button class="btn primary" data-act="open" data-id="${m.act[0]}">${m.act[1]}</button></div>`;
+    if (m.id === 'm7') x += `<div class="row"><button class="btn primary" data-act="open" data-id="brief">Answer it in your briefing</button></div>`;
+    if (m.push) x += pushbackHTML();
+    if (m.trap) x += trapHTML(m);
+    return x;
+  };
+  const mb = IC.Mailbox.html({ ms: mails(), S, extra, esc });
+  return win('Mail · Epidemiology Program', mb.right, mb.body);
 }
 function pushbackHTML() {
   const opts = [
@@ -353,8 +354,7 @@ function viewForms() {
   const res = S.defApplied ? `<div class="note good">Locked ${fmtClock(S.defLockedAt)}, after checking it with your supervisor and the clinic. <b class="mono">${cases().length}</b> of the ${reportsVisible().length} reports in your line list meet it right now. Every later count uses this definition. Reports that don’t meet it sit out the analysis; they aren’t controls.</div>` : (S.defRevised ? '<div class="note warn">You reopened your definition after the lab results. Lock it again, then redo the curve and the tables.</div>' : '');
   return win('Forms · Case definition', S.defApplied ? 'locked' : 'draft', `<div class="wbody">
     <div><span class="eyebrow">Harlow Bend outbreak · case definition</span><h1 style="font-size:24px;margin-top:4px">Who counts as a case?</h1><p class="muted" style="margin:6px 0 0;max-width:64ch">Person: ate at one of the ten Harlow Bend restaurants between Sep 7 and Sep 25. Place: those restaurants. The symptoms, the lab evidence and the time window are yours to set. Once you lock it, you judge every report the same way.</p></div>
-    <fieldset><legend>Must have all of these</legend><div class="checks">${CRIT.map(s => chk('required', s)).join('')}</div></fieldset>
-    <fieldset><legend>Plus at least <select id="minAny" data-defnum="minAnyOf" aria-label="How many of these a case needs, at least" ${dis}>${[0, 1, 2, 3].map(n => `<option value="${n}" ${d.minAnyOf === n ? 'selected' : ''}>${n}</option>`).join('')}</select> of these <span class="muted small" style="font-weight:400">(0 means no extra symptoms needed)</span></legend><div class="checks">${CRIT.map(s => chk('anyOf', s)).join('')}</div></fieldset>
+    ${IC.DefRows.html(CRIT, s => CRIT_LABEL[s], d, S.defApplied ? 'disabled' : '', `<select id="minAny" data-defnum="minAnyOf" aria-label="How many of these a case needs, at least" ${dis}>${[0, 1, 2, 3].map(n => `<option value="${n}" ${d.minAnyOf === n ? 'selected' : ''}>${n}</option>`).join('')}</select>`)}
     <fieldset><legend>Timing and exclusions</legend><div style="display:grid;gap:10px">
       <div class="row"><span id="hrLbl">Symptoms began within</span><select id="maxHours" data-defnum="maxHours" aria-labelledby="hrLbl hrAfter" ${dis}><option value="0" ${!d.maxHours ? 'selected' : ''}>Choose…</option>${[24, 48, 72, 144, 240].map(n => `<option value="${n}" ${d.maxHours === n ? 'selected' : ''}>${n} hours</option>`).join('')}</select><span class="muted small" id="hrAfter">after the restaurant meal</span></div>
       <label><input type="checkbox" data-defflag="exclOther" ${d.exclOther ? 'checked' : ''} ${dis}>Leave out anyone whose stool grew a different organism</label></div></fieldset>
@@ -419,34 +419,31 @@ function viewPhone() {
 }
 function cap(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
 
-function llRows() {
-  const f = S.ll.filters;
-  let rows = reportsVisible().concat(controlsReady() ? controls() : []);
-  rows = rows.filter(p => {
-    if (f.kind === 'report' && p.kind !== 'report') return false; if (f.kind === 'control' && p.kind !== 'control') return false;
-    if (f.case === 'Y' && !p.isCase) return false; if (f.case === 'N' && p.isCase) return false;
-    if (f.rest && String(p.rest) !== f.rest) return false;
-    for (const [k] of EXPOS) { if (f[k] === 'Y' && !p[k]) return false; if (f[k] === 'N' && p[k]) return false; }
-    return true;
-  });
-  return rows;
-}
 function viewLL() {
-  const f = S.ll.filters; const rows = llRows();
-  if (S.ll.sort === 'onset') rows.sort((a, b) => (a.onsetT == null ? 1e9 : a.onsetT) - (b.onsetT == null ? 1e9 : b.onsetT)); else if (S.ll.sort === 'rest') rows.sort((a, b) => a.rest - b.rest || a.id - b.id); else rows.sort((a, b) => a.id - b.id);
-  const sel = (k, label) => `<label>${label}<select data-filter="${k}"><option value="">Any</option><option value="Y" ${f[k] === 'Y' ? 'selected' : ''}>Y</option><option value="N" ${f[k] === 'N' ? 'selected' : ''}>N</option></select></label>`;
-  const nCase = rows.filter(p => p.isCase).length;
-  const cxv = p => p.cx === 1 ? 'Pos' : p.cx === 0 ? 'Neg' : '';
-  const head = `<tr><th>ID</th><th>Name</th><th>Source</th><th>Age</th><th>Restaurant</th><th>Ate</th><th>Onset</th>${S.ll.gap ? '<th>Hours after meal</th>' : ''}${CRIT.filter(c => c !== 'cx').map(s => `<th title="${CRIT_LABEL[s]}">${CRIT_SHORT[s]}</th>`).join('')}<th title="Stool culture: Salmonella Typhimurium">Cx</th><th>Other organism</th><th>Case</th>${EXPOS.map(([k]) => `<th>${EXSHORT[k]}</th>`).join('')}</tr>`;
-  const body = rows.map(p => `<tr class="${p.traveler || p.dup ? 'new' : ''}"><td>${p.id}</td><td>${esc(p.last)}, ${esc(p.first)}</td><td>${esc(p.source)}</td><td>${p.age}</td><td>${esc((REST.find(r => r.id === p.rest) || {}).short || '')}</td><td>${tl(p.mealT)}</td><td>${p.onsetT != null ? tl(p.onsetT) : ''}</td>${S.ll.gap ? `<td>${p.onsetT != null ? Math.round(p.onsetT - p.mealT) : ''}</td>` : ''}${CRIT.filter(c => c !== 'cx').map(s => `<td class="${p.sym[s] ? 'y' : ''}">${p.sym[s] ? 'Y' : ''}</td>`).join('')}<td class="${p.cx === 1 ? 'y' : ''}">${cxv(p)}</td><td>${esc(p.other || '')}</td><td class="${p.isCase ? 'case' : ''}">${p.kind === 'control' ? 'Ctl' : S.defApplied ? (p.isCase ? 'Y' : 'N') : '—'}</td>${EXPOS.map(([k]) => `<td>${p[k] ? 'Y' : 'N'}</td>`).join('')}</tr>`).join('');
-  const total = reportsVisible().length + (controlsReady() ? controls().length : 0);
-  return win('Line list · harlowbend_linelist', `${total} people`, `<h1 class="sr-only">Line list</h1><div class="toolbar"><label>Type<select data-filter="kind"><option value="">All</option><option value="report" ${f.kind === 'report' ? 'selected' : ''}>Reports</option><option value="control" ${f.kind === 'control' ? 'selected' : ''}>Controls</option></select></label><label>Case<select data-filter="case"><option value="">Any</option><option value="Y" ${f.case === 'Y' ? 'selected' : ''}>Y</option><option value="N" ${f.case === 'N' ? 'selected' : ''}>N</option></select></label><label>Restaurant<select data-filter="rest"><option value="">Any</option>${REST.map(r => `<option value="${r.id}" ${f.rest === String(r.id) ? 'selected' : ''}>${esc(r.name)}</option>`).join('')}</select></label>${EXPOS.map(([k, n]) => sel(k, n)).join('')}<label>Sort<select data-sort="1"><option value="id">ID</option><option value="onset" ${S.ll.sort === 'onset' ? 'selected' : ''}>Onset</option><option value="rest" ${S.ll.sort === 'rest' ? 'selected' : ''}>Restaurant</option></select></label><label style="flex-direction:row;align-items:center;gap:6px;min-height:34px"><input type="checkbox" data-gap="1" ${S.ll.gap ? 'checked' : ''}>Hours after meal</label><span class="count">Showing ${rows.length} · Case = Y: <b>${S.defApplied ? nCase : '—'}</b></span></div>
-  ${S.defApplied ? '' : '<div class="note warn" style="margin:12px">The Case column fills in once you lock a case definition.</div>'}
-  ${controlsReady() ? '' : '<div class="note" style="margin:12px">Controls appear here once the field team finishes calling them.</div>'}
-  <div class="tablewrap" tabindex="0" role="region" aria-label="Line list rows"><table class="ll"><thead>${head}</thead><tbody>${body}</tbody></table></div>
-  <div class="small muted" style="padding:8px 14px">D diarrhea · F fever · Cr stomach cramps · V vomiting · N nausea · H headache · B bloody diarrhea · Cx stool culture for Salmonella Typhimurium (blank = not done). Ate = the restaurant meal. Exposures are from the questionnaire about that meal. Highlighted rows were added after the first list.</div>`);
+  const cols = [
+    { key: 'id', label: 'ID', cell: p => p.id, freeze: 44 },
+    { key: 'name', label: 'Name', cell: p => `${p.last}, ${p.first}`, freeze: 132 },
+    { key: 'type', label: 'Type', cell: p => p.kind === 'control' ? 'Control' : 'Report' },
+    { key: 'source', label: 'Source', cell: p => p.source },
+    { key: 'age', label: 'Age', cell: p => p.age },
+    { key: 'rest', label: 'Restaurant', cell: p => (REST.find(r => r.id === p.rest) || {}).short || '', sort: p => p.rest },
+    { key: 'ate', label: 'Ate', title: 'When they ate there', cell: p => tl(p.mealT), sort: p => p.mealT },
+    { key: 'onset', label: 'Onset', title: 'Onset of first symptom', cell: p => p.onsetT != null ? tl(p.onsetT) : '', sort: p => p.onsetT != null ? p.onsetT : '' },
+    ...(S.ll.gap ? [{ key: 'gap', label: 'Hours after meal', cell: p => p.onsetT != null ? Math.round(p.onsetT - p.mealT) : '' }] : []),
+    ...CRIT.filter(c => c !== 'cx').map(s => ({ key: s, label: CRIT_SHORT[s], title: CRIT_LABEL[s], cell: p => p.sym[s] ? 'Y' : '', cls: p => p.sym[s] ? 'y' : '' })),
+    { key: 'cx', label: 'Cx', title: 'Stool culture: Salmonella Typhimurium', cell: p => p.cx === 1 ? 'Pos' : p.cx === 0 ? 'Neg' : '', cls: p => p.cx === 1 ? 'y' : '' },
+    { key: 'other', label: 'Other organism', cell: p => p.other || '' },
+    { key: 'case', label: 'Case', cell: p => p.kind === 'control' ? 'Ctl' : S.defApplied ? (p.isCase ? 'Y' : 'N') : '—', cls: p => p.isCase ? 'case' : '' },
+    ...EXPOS.map(([k, n]) => ({ key: k, label: EXSHORT[k], title: n, yn: true, cell: p => p[k] ? 'Y' : 'N' }))
+  ];
+  const all = reportsVisible().concat(controlsReady() ? controls() : []);
+  const sheet = IC.Sheet.html({ cols, rows: all, st: S.ll, rowId: p => p.id, rowName: p => `${p.first} ${p.last}`, rowCls: p => p.traveler || p.dup ? 'new' : '',
+    countLine: rows => `Case = Y: <b>${S.defApplied ? rows.filter(p => p.isCase).length : '—'}</b>`,
+    tools: `<label class="shcheck"><input type="checkbox" data-gap="1" ${S.ll.gap ? 'checked' : ''}>Hours after meal column</label>`,
+    legend: '<div class="small muted" style="padding:8px 14px">D diarrhea · F fever · Cr stomach cramps · V vomiting · N nausea · H headache · B bloody diarrhea · Cx stool culture for Salmonella Typhimurium (blank = not done). Ate = the restaurant meal. Exposures are from the questionnaire about that meal. Highlighted rows were added after the first list.</div>' });
+  return win('Line list · harlowbend_linelist', `${all.length} people`, `<h1 class="sr-only">Line list</h1>${S.defApplied ? '' : '<div class="note warn" style="margin:12px">The Case column fills in once you lock a case definition.</div>'}
+  ${controlsReady() ? '' : '<div class="note" style="margin:12px">Controls appear here once the field team finishes calling them.</div>'}${sheet}`);
 }
-
 function viewGraph() {
   if (!S.defApplied || S.call.step < 3) return win('Epi curve', '', `<div class="wbody"><div class="locked">You need a locked case definition and your first interview done before the curve means anything.</div></div>`);
   const c = S.curve; const bin = c.bin || 0;
@@ -510,7 +507,7 @@ function viewLab() {
   const nRest = new Set(isol.map(p => p.rest)).size;
   let wgsNote = '';
   if (wposted && S.dec.lab !== 'serotype') wgsNote = S.wgsSeen ? `<div class="note good">Added to your case file: isolates from patients at ${nRest} restaurants${S.env.sites.foods && envPosted() ? ', and from the three salad bar foods,' : ''} fall within 0 to 2 allele differences of each other. That’s one strain. PulseNet shows no matching cases anywhere else in the country.</div>` : `<div class="note"><b>Sequencing.</b> Every isolate falls within 0 to 2 allele differences of the others: one strain, cluster HB-1, at all ${nRest} restaurants. PulseNet shows no matching cases anywhere else in the country.</div><div class="row"><button class="btn primary" data-act="wgsseen">Add sequencing results to the case file</button></div>`;
-  const clinical = `<h1 style="font-size:22px">Patient isolates</h1><div style="overflow-x:auto" tabindex="0" role="region" aria-label="Patient isolate results"><table class="lab"><thead><tr><th>Isolate</th><th>Line list ID</th><th>Restaurant</th><th>Serotype</th><th>Sequencing</th><th>Status</th></tr></thead><tbody>${rows}</tbody></table></div>
+  const clinical = `<h1 style="font-size:22px">Patient isolates</h1><div style="overflow-x:auto" tabindex="0" role="region" aria-label="Patient isolate results"><table class="lab stack"><thead><tr><th>Isolate</th><th>Line list ID</th><th>Restaurant</th><th>Serotype</th><th>Sequencing</th><th>Status</th></tr></thead><tbody>${rows}</tbody></table></div>
     ${missNote}
     ${posted ? (S.labSeen ? '<div class="note good">Added to your case file: every stool isolate is <i>Salmonella</i> Typhimurium.</div>' : '<div class="row"><button class="btn primary" data-act="labseen">Add serotype results to the case file</button></div>') : '<div class="note">Serotype results post here. Keep working the case.</div>'}
     ${wgsNote}`;
@@ -524,13 +521,13 @@ function viewLab() {
     const er = SITES.filter(([k]) => S.env.sites[k]).map(([k, t]) => `<tr><td>${t.split(';')[0]}</td><td>${SITE_RESULT[k]}</td></tr>`).join('');
     const s = S.env.sites; const cs = cases();
     const tblCols = [s.suppliers ? 'Lettuce from' : '', s.suppliers ? 'Dressing' : '', s.workers ? 'Sick workers' : '', s.foods ? 'Food culture' : ''].filter(Boolean);
-    const rtbl = tblCols.length ? `<div style="overflow-x:auto" tabindex="0" role="region" aria-label="Field checks by restaurant"><table class="lab"><thead><tr><th>Restaurant</th><th>Your cases</th>${tblCols.map(c => `<th>${c}</th>`).join('')}</tr></thead><tbody>${REST.map(r => `<tr><th scope="row" style="text-align:left">${esc(r.name)}</th><td class="mono">${cs.filter(p => p.rest === r.id).length}</td>${s.suppliers ? `<td>${esc(r.lettuce)}</td><td>${esc(r.dressing)}</td>` : ''}${s.workers ? `<td>${r.workers ? r.workers + ', ' + esc(r.workerTiming) : 'None'}</td>` : ''}${s.foods ? `<td>${r.food[1] === 'pos' ? esc(r.food[0]) + ': <b>Salmonella Typhimurium</b>' : r.food[1] === 'neg' ? esc(r.food[0]) + ': no growth' : esc(r.food[0])}</td>` : ''}</tr>`).join('')}</tbody></table></div>` : '';
+    const rtbl = tblCols.length ? `<div style="overflow-x:auto" tabindex="0" role="region" aria-label="Field checks by restaurant"><table class="lab stack"><thead><tr><th>Restaurant</th><th>Your cases</th>${tblCols.map(c => `<th>${c}</th>`).join('')}</tr></thead><tbody>${REST.map(r => `<tr><th scope="row" style="text-align:left">${esc(r.name)}</th><td class="mono">${cs.filter(p => p.rest === r.id).length}</td>${s.suppliers ? `<td>${esc(r.lettuce)}</td><td>${esc(r.dressing)}</td>` : ''}${s.workers ? `<td>${r.workers ? r.workers + ', ' + esc(r.workerTiming) : 'None'}</td>` : ''}${s.foods ? `<td>${r.food[1] === 'pos' ? esc(r.food[0]) + ': <b>Salmonella Typhimurium</b>' : r.food[1] === 'neg' ? esc(r.food[0]) + ': no growth' : esc(r.food[0])}</td>` : ''}</tr>`).join('')}</tbody></table></div>` : '';
     const ER = [['nofit', 'No shared supplier, item or sick worker explains illness at ten restaurants, and the contaminated foods differ from place to place. Whatever happened, happened at the salad bars themselves, at many restaurants at once.'], ['workers', 'Sick food workers at seven restaurants explain it: poor hand-washing spread it onto the salad bars.'], ['supplier', 'There must be a shared supplier we haven’t found. Keep tracing before drawing any conclusion.'], ['nothing', 'Field checks can’t tell us anything until the lab finishes.']];
     let rd;
     if (S.env.done) rd = `<div class="note ${S.pts.envRead >= 8 ? 'good' : 'warn'}">${S.env.msg}</div>`;
     else if (!s.suppliers && !s.workers) rd = `<div class="note warn">You didn’t trace suppliers or check food workers, so nothing here can say what links the restaurants, and a new round won’t be back before the briefing.</div><div class="row"><button class="btn primary" data-act="envread" data-v="none">Add results to the case file</button></div>`;
     else rd = `<fieldset><legend>What do the field checks tell you?</legend><div style="display:grid;gap:8px">${shuffled(ER, 'er').map(([v, t]) => `<label class="opt"><input type="radio" name="envread" value="${v}" data-bind="env.read" ${S.env.read === v ? 'checked' : ''}><span>${t}</span></label>`).join('')}</div><div class="row" style="margin-top:10px"><button class="btn primary" data-act="envread">Add results to the case file</button></div></fieldset>`;
-    env = `<h2 style="font-size:20px">Environmental health · field checks</h2><div style="overflow-x:auto" tabindex="0" role="region" aria-label="Field check results"><table class="lab"><thead><tr><th>Check</th><th>Result</th></tr></thead><tbody>${er}</tbody></table></div>${rtbl}${rd}`;
+    env = `<h2 style="font-size:20px">Environmental health · field checks</h2><div style="overflow-x:auto" tabindex="0" role="region" aria-label="Field check results"><table class="lab stack"><thead><tr><th>Check</th><th>Result</th></tr></thead><tbody>${er}</tbody></table></div>${rtbl}${rd}`;
   }
   return win('Lab portal', 'State Public Health Laboratory', `<div class="labband"><span>STATE PUBLIC HEALTH LABORATORY</span><span style="margin-left:auto;font-weight:500">Outbreak ref ${CASE.code}</span></div><div class="wbody">${clinical}${env}</div>`);
 }
@@ -547,7 +544,7 @@ function viewTables() {
   }).join('');
   const cards = EXPOS.map(([k, n]) => {
     const tr = truthExp(k); const hide = k === HAND && !T.done;
-    return `<div class="arcard"><b>${n}</b><div class="arl"><span class="muted">Cases exposed</span><span class="mono">${tr.t.a} of ${tr.t.a + tr.t.c} · ${tr.pc.toFixed(1)}%</span></div><div class="arl"><span class="muted">Controls exposed</span><span class="mono">${tr.t.b} of ${tr.t.b + tr.t.d} · ${tr.pk.toFixed(1)}%</span></div><div class="arl"><span class="muted">Odds ratio</span><span class="mono"><b>${hide ? '?' : f2(tr.or)}</b>${ci ? ` <span class="muted">(${hide ? '?' : f2(tr.lo) + ' to ' + f2(tr.hi)})</span>` : ''}</span></div></div>`;
+    return `<details class="arcard"><summary><b>${n}</b><span class="mono">OR ${hide ? '?' : f2(tr.or)}</span></summary><div class="arl"><span class="muted">Cases exposed</span><span class="mono">${tr.t.a} of ${tr.t.a + tr.t.c} · ${tr.pc.toFixed(1)}%</span></div><div class="arl"><span class="muted">Controls exposed</span><span class="mono">${tr.t.b} of ${tr.t.b + tr.t.d} · ${tr.pk.toFixed(1)}%</span></div><div class="arl"><span class="muted">Odds ratio</span><span class="mono"><b>${hide ? '?' : f2(tr.or)}</b>${ci ? ` <span class="muted">(${hide ? '?' : f2(tr.lo) + ' to ' + f2(tr.hi)})</span>` : ''}</span></div></details>`;
   }).join('');
   const table = `<div class="arcards">${cards}</div><div class="artable" style="overflow-x:auto" tabindex="0" role="region" aria-label="Case-control table"><table class="lab"><thead><tr><th scope="col"><span class="sr-only">Exposure</span></th><th colspan="2" scope="colgroup">Cases (${nCa})</th><th colspan="2" scope="colgroup">Controls (${nCo})</th><th scope="col"><span class="sr-only">Odds ratio</span></th>${ci ? '<th scope="col"><span class="sr-only">Confidence interval</span></th>' : ''}</tr><tr><th>Exposure</th><th>Exposed</th><th>%</th><th>Exposed</th><th>%</th><th>OR</th>${ci ? '<th>95% CI</th>' : ''}</tr></thead><tbody>${rows}</tbody></table></div>`;
   const t0 = truthExp(HAND).t;
@@ -866,7 +863,7 @@ const VIEWS = { mail: viewMail, forms: viewForms, phone: viewPhone, ll: viewLL, 
 function focusKey(el) {
   if (!el || el === document.body || !el.closest) return null;
   const d = el.dataset || {}; const zone = el.closest('#bar') ? '#bar' : el.closest('#win') ? '#win' : null; if (!zone) return null;
-  const attrs = ['act', 'id', 'v', 'w', 'bind', 'def', 'defnum', 'defflag', 'filter', 'sort', 'gap', 'rec', 'bud', 'excl', 'trap', 'key', 'site'];
+  const attrs = ['act', 'id', 'v', 'w', 'sh', 'k', 'tour', 'app', 'bind', 'def', 'defnum', 'defflag', 'filter', 'sort', 'gap', 'rec', 'bud', 'excl', 'trap', 'key', 'site'];
   let sel = attrs.filter(a => d[a] !== undefined).map(a => `[data-${a}="${CSS.escape(d[a])}"]`).join('');
   if (el.name) sel += `[name="${CSS.escape(el.name)}"]`;
   if (el.type === 'radio' || el.type === 'checkbox') sel += `[value="${CSS.escape(el.value)}"]`;
@@ -882,6 +879,7 @@ function render() {
   $('win').innerHTML = !S.level ? viewStart() : (VIEWS[S.app] || viewMail)();
   renderBar(); renderSide();
   renderCalc();
+  IC.Stack($('win'));
   save();
   const fresh = [...$('win').querySelectorAll('.note, .b.them')].filter(n => !oldNotes.has(n.textContent));
   const changed = lastView !== null && view !== lastView; lastView = view;
@@ -1055,7 +1053,7 @@ function sendBrief() {
   S.pts.verdict = S.brief.verdict === 'possible' ? 5 : S.brief.verdict === 'certain' ? 3 : S.brief.verdict === 'supplier' ? 1 : 0;
   S.pts.defense = defenseScore(S.brief.defense).n;
   advance(at(3, 10, 30)); S.brief.sentAt = now(); S.pts.late = S.brief.sentAt > DUE ? -4 : 0;
-  S.brief.sent = true; S.app = 'mail'; S.mailOpen = 'm8'; toast('Briefing sent. The health officer replied.'); render();
+  S.brief.sent = true; S.app = 'mail'; S.mailOpen = 'm8'; S.mailView = 'read'; toast('Briefing sent. The health officer replied.'); render();
 }
 function sendPush() {
   if (!S.brief.push) { toast('Pick a reply.'); return; }
@@ -1069,7 +1067,9 @@ document.addEventListener('click', e => {
   const el = e.target.closest('[data-act]'); if (!el) return;
   const a = el.dataset.act, id = el.dataset.id;
   if (a === 'open') { S.app = id; if (id === 'debrief') S.read.m9 = true; render(); $('win').scrollIntoView({ block: 'start' }); return; }
-  if (a === 'mail') { S.app = 'mail'; S.mailOpen = id; render(); if (window.matchMedia && matchMedia('(max-width: 900px)').matches) { const r = document.querySelector('.mread'); if (r) r.scrollIntoView({ block: 'start' }); } return; }
+  if (a === 'mail') { S.app = 'mail'; S.mailOpen = id; S.mailView = 'read'; render(); if (IC.Mailbox.phone()) $('win').scrollIntoView({ block: 'start' }); return; }
+  if (a === 'inbox') { S.mailView = 'list'; render(); $('win').scrollIntoView({ block: 'start' }); return; }
+  if (a === 'mailtab') { S.mailTab = el.dataset.v; render(); return; }
   if (a === 'calc') { S.calcOpen = !S.calcOpen; render(); if (S.calcOpen) { const i = $('calcin'); if (i) i.focus(); } return; }
   if (a === 'theme') { const r = document.documentElement; const dark = r.dataset.theme ? r.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches; r.dataset.theme = dark ? 'light' : 'dark'; return; }
   if (a === 'lockdef') return lockDef();
@@ -1107,6 +1107,7 @@ document.addEventListener('input', e => {
 });
 document.addEventListener('change', e => {
   const t = e.target;
+  if (IC.DefRows.change(t, S.def)) { render(); save(); return; }
   if (t.dataset.def) { const arr = S.def[t.dataset.def]; const i = arr.indexOf(t.value); if (t.checked && i < 0) arr.push(t.value); if (!t.checked && i >= 0) arr.splice(i, 1); if (t.dataset.def === 'required') { const j = S.def.anyOf.indexOf(t.value); if (t.checked && j >= 0) S.def.anyOf.splice(j, 1); render(); } save(); return; }
   if (t.dataset.defnum) { S.def[t.dataset.defnum] = Number(t.value); save(); return; }
   if (t.dataset.defflag) { S.def[t.dataset.defflag] = t.checked; save(); return; }
@@ -1122,5 +1123,7 @@ document.addEventListener('change', e => {
 });
 document.addEventListener('keydown', e => { if (e.target.id === 'calcin' && e.key === 'Enter') { const r = calcEval(S.calcExpr); if (isFinite(r)) { S.calcExpr = String(Math.round(r * 10000) / 10000); renderCalc(); save(); } } });
 
+IC.Sheet.bind(() => S && S.ll, render, save);
+IC.Tour.bind(KEY, () => S && S.app, render, toast);
 render();
 })();
