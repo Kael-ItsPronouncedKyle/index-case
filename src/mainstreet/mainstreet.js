@@ -457,7 +457,7 @@ function viewGraph() {
     const desc = cv.bins.map((n, i) => `${lab(i)}${bin > 1 ? ' to ' + dl(CURVE_START + (i + 1) * bin - 1) : ''}: ${n}`).join('; ');
     chart = `<div style="padding-top:12px"><div style="display:flex;gap:8px;width:100%">
       <div style="position:relative;flex:none;width:28px;height:${H}px" aria-hidden="true">${ticks.map(v => `<span class="mono small" style="position:absolute;right:0;bottom:${v / max * H - 8}px">${v}</span>`).join('')}</div>
-      <div style="flex:1;min-width:0"><div role="img" aria-label="Epidemic curve of ${cv.n} cases by date of first symptoms, in ${bin}-day bins: ${desc}." style="height:${H}px;display:flex;align-items:flex-end;gap:2px;border-left:2px solid var(--fg);border-bottom:2px solid var(--fg)">${cv.bins.map(n => `<div title="${n}" style="flex:1 1 0;min-width:1px;height:${n / max * 100}%;background:var(--accent)"></div>`).join('')}</div>
+      <div style="flex:1;min-width:0;padding-right:24px"><div role="img" aria-label="Epidemic curve of ${cv.n} cases by date of first symptoms, in ${bin}-day bins: ${desc}." style="height:${H}px;display:flex;align-items:flex-end;gap:2px;border-left:2px solid var(--fg);border-bottom:2px solid var(--fg)">${cv.bins.map(n => `<div title="${n}" style="flex:1 1 0;min-width:1px;height:${n / max * 100}%;background:var(--accent)"></div>`).join('')}</div>
       <div style="display:flex;gap:2px" aria-hidden="true">${cv.bins.map((n, i) => `<span class="mono small" style="flex:1 1 0;min-width:1px;white-space:nowrap;overflow:visible">${(i * bin) % 7 === 0 ? lab(i) : ''}</span>`).join('')}</div>
       <div class="small muted">Date of first symptoms · ${cv.n} cases · today is Sep 29</div></div></div></div>`;
   }

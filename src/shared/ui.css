@@ -119,3 +119,4 @@ details.arcard > .arl { padding: 0 12px 8px; }
 
 /* Hand-check inputs: no tall blank gap under them, and they wrap on phones. */
 .food .mrow { flex: none; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); }
+@media (max-width: 1400px) { .taskbar .tray .clk { display: none; } }
