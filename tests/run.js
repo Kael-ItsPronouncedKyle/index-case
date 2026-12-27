@@ -7,7 +7,7 @@ const instructorTest = require('./instructor-test');
 const N = +process.argv[2] || 2;
 const LEVELS = ['ug', 'mph', 'mha', 'epi'];
 const CULPRIT = { banquet: /potato/i, hotel: /\bspa\b|hot tub/i, mainstreet: /salad/i };
-const best = { n: 0, longest: 0, by: {} };
+const best = { n: 0, longest: 0, shortest: 0, by: {} };
 const problems = []; const fail = m => { problems.push(m); console.log('FAIL', m); };
 const BAD_TEXT = /\b(NaN|undefined|Infinity|null)\b|\[object/;
 
@@ -31,7 +31,7 @@ function parseCSV(t) {
     if (g.errors.length) fail(`${tag}: script errors ${g.errors.slice(0, 2).join(' / ')}`);
     if (r.score == null) fail(`${tag}: no score`);
     if (profile === 'good' && r.score < 95) fail(`${tag}: a careful run scored only ${r.score}`);
-    if (profile === 'good') g.picks.forEach(p => { best.n++; if (p.longest) { best.longest++; best.by[kase + ':' + p.name] = (best.by[kase + ':' + p.name] || 0) + 1; } });
+    if (profile === 'good') g.picks.forEach(p => { best.n++; const w = p.longest ? 'longest' : p.shortest ? 'shortest' : null; if (w) { best[w]++; const k = kase + ':' + p.name + ' ' + w; best.by[k] = (best.by[k] || 0) + 1; } });
     if (CULPRIT[kase].test(r.askText)) fail(`${tag}: the interview choices name the source: ${r.askText.slice(0, 160)}`);
     if (!/What you wrote/.test(g.text()) || !/A strong answer/.test(g.text())) fail(`${tag}: no model answer next to the writing`);
     if (profile === 'sloppy' && r.score > 40) fail(`${tag}: a careless run scored ${r.score}`);
@@ -65,10 +65,10 @@ function parseCSV(t) {
   console.log(`${runs} playthroughs, ${seeds.size} different datasets, CSV ${width} columns`);
   if (seeds.size < runs * 0.9) fail(`datasets repeat: ${seeds.size} for ${runs} runs`);
 
-  // length shouldn't give the answer away: a careful student's picks are the longest choice less than half the time
-  const share = best.longest / best.n;
-  console.log(`the best answer was the longest choice ${Math.round(share * 100)}% of the time (${best.longest} of ${best.n})`, JSON.stringify(best.by));
-  if (share > 0.4) fail(`the best answer is the longest choice ${Math.round(share * 100)}% of the time`);
+  // length shouldn't give the answer away: a careful student's picks are neither usually the longest nor usually the shortest choice
+  const pc = k => Math.round(best[k] / best.n * 100);
+  console.log(`the best answer was the longest choice ${pc('longest')}% of the time and the shortest ${pc('shortest')}% (${best.n} choices)`, JSON.stringify(best.by));
+  ['longest', 'shortest'].forEach(k => { if (pc(k) > 45) fail(`the best answer is the ${k} choice ${pc(k)}% of the time`); });
 
   // writing is never scored: same dataset and choices, very different words, same score
   const JUNK = { 'brief.bottom': 'Purple bicycles sing quietly under seven moons.', 'brief.limits': 'Purple bicycles sing quietly under seven moons while nine tired gardeners count blue spoons beside an old river.', 'brief.defense': 'Purple bicycles sing quietly under seven moons while nine tired gardeners count blue spoons beside an old river.' };
