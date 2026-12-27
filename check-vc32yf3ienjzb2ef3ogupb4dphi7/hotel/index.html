@@ -2563,7 +2563,9 @@ function rowOf(rec) {
   const crit = k => CRIT_LABEL[k] || k;
   const cd = A.caseDefinition || {}, iv = A.interview || {}, cu = A.epiCurve || {}, en = A.environment || {}, cc = A.caseControl || {}, cf = A.confounding || {}, mt = A.matching, br = A.briefing || {};
   const good = ['spa', 'notify', 'clinicians', 'wmp'], bad = ['pool', 'hotel', 'abx', 'boil'];
-  const recKeys = (br.recommendations || []).map(t => (RECS.find(r => r[1] === t) || [null])[0]);
+  // runs finished before Dec 27, 2026 saved this recommendation in its older wording
+  const OLD_REC = { 'Close and drain the spa now; keep it closed until it’s cleaned, disinfected and retested': 'spa' };
+  const recKeys = (br.recommendations || []).map(t => (RECS.find(r => r[1] === t) || [OLD_REC[t] || null])[0]);
   const recText = k => (RECS.find(r => r[0] === k) || [k, k])[1];
   const ci = lv !== 'ug'; const h = T.hand;
   return Object.assign({

@@ -805,7 +805,9 @@ function rowOf(rec) {
   const ex = k => (EXPOS.find(e => e[0] === k) || [k, k])[1];
   const crit = k => CRIT_LABEL[k] || k;
   const cd = A.caseDefinition || {}, iv = A.interview || {}, cu = A.epiCurve || {}, en = A.environment || {}, cc = A.caseControl || {}, cf = A.confounding || {}, br = A.briefing || {}, le = A.lawEnforcement || {};
-  const recKeys = (br.recommendations || []).map(t => (RECS.find(r => r[1] === t) || [null])[0]);
+  // runs finished before Dec 27, 2026 saved this recommendation in its older wording
+  const OLD_REC = { 'Keep the salad bars at all ten restaurants closed and throw out what was on them; reopen after cleaning and inspection': 'bars' };
+  const recKeys = (br.recommendations || []).map(t => (RECS.find(r => r[1] === t) || [OLD_REC[t] || null])[0]);
   const recText = k => (RECS.find(r => r[0] === k) || [k, k])[1];
   const ci = lv !== 'ug'; const h = T.hand;
   return Object.assign({
