@@ -241,6 +241,30 @@
     strata.forEach(({ a, b, c, d }) => { const N = a + b + c + d; if (!N) return; num += a * d / N; den += b * c / N; });
     return den === 0 ? NaN : num / den;
   }
+  // 95% CI for the Mantel-Haenszel RR (Greenland and Robins 1985) and OR (Robins, Breslow and Greenland 1986)
+  function mhRRci(strata) {
+    let R = 0, Sx = 0, V = 0;
+    strata.forEach(({ a, b, c, d }) => {
+      const n1 = a + b, n0 = c + d, N = n1 + n0; if (!N) return;
+      R += a * n0 / N; Sx += c * n1 / N; V += ((a + c) * n1 * n0 - a * c * N) / (N * N);
+    });
+    const est = Sx === 0 ? NaN : R / Sx, se = Math.sqrt(V / (R * Sx));
+    return { est, lo: Math.exp(Math.log(est) - 1.96 * se), hi: Math.exp(Math.log(est) + 1.96 * se) };
+  }
+  function mhORci(strata) {
+    let R = 0, Sx = 0, PR = 0, PSQR = 0, QS = 0;
+    strata.forEach(({ a, b, c, d }) => {
+      const N = a + b + c + d; if (!N) return;
+      const P = (a + d) / N, Q = (b + c) / N, r = a * d / N, s = b * c / N;
+      R += r; Sx += s; PR += P * r; PSQR += P * s + Q * r; QS += Q * s;
+    });
+    const est = Sx === 0 ? NaN : R / Sx, se = Math.sqrt(PR / (2 * R * R) + PSQR / (2 * R * Sx) + QS / (2 * Sx * Sx));
+    return { est, lo: Math.exp(Math.log(est) - 1.96 * se), hi: Math.exp(Math.log(est) + 1.96 * se) };
+  }
+  // What an adjusted ratio supports. 'notind': little left after adjusting. 'partial': an association
+  // remains and its interval clears 1. 'unclear': the estimate is still raised but its interval includes 1,
+  // so the data can neither show an independent risk nor rule one out.
+  function confounding(ci) { return !(ci.est >= 1.25) ? 'notind' : ci.lo > 1 ? 'partial' : 'unclear'; }
   // log-factorial via lgamma-free summation (n small here)
   function logFact(n) { let s = 0; for (let i = 2; i <= n; i++) s += Math.log(i); return s; }
   // Fisher's exact test, two-sided (sum of table probabilities no larger than the observed table's)
@@ -337,5 +361,5 @@
     return { x2, p: isNaN(x2) ? NaN : chi2p1df(x2) };
   }
 
-  return { mhOR, fisherExact, minExpected, prevalenceRatio, poissonTail, sir, vaccineEffectiveness, secondaryAttackRate, herdThreshold, chiTrend, prng, hashSeed, buildBanquet, isCase, applyDefinition, STANDARD_DEF, SYMPTOM_LABELS, twoByTwo, riskRatio, oddsRatio, chiSquare, mhRR, stratified, epiCurve, attackRateBy, median, close, erfc, chi2p1df, PATHOGENS };
+  return { mhRRci, mhORci, confounding, mhOR, fisherExact, minExpected, prevalenceRatio, poissonTail, sir, vaccineEffectiveness, secondaryAttackRate, herdThreshold, chiTrend, prng, hashSeed, buildBanquet, isCase, applyDefinition, STANDARD_DEF, SYMPTOM_LABELS, twoByTwo, riskRatio, oddsRatio, chiSquare, mhRR, stratified, epiCurve, attackRateBy, median, close, erfc, chi2p1df, PATHOGENS };
 });

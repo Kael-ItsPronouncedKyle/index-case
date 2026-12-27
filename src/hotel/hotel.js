@@ -45,13 +45,14 @@ if (window.claude && window.claude.hot && window.claude.hot.snapshot) { try { wi
 let D;
 function build() {
   D = IC.buildHotel(S.seed);
-  D.reports.forEach(p => { p.spa0 = p.spa; p.isCase = 0; });
+  D.reports.forEach(p => { p.fountain0 = p.fountain; p.isCase = 0; });
   const local = D.reports.filter(p => p.target && !p.outstate);
   D.callee = local.filter(p => p.spa && p.pool && p.week === 2 && p.onset - p.checkin > 2).sort((a, b) => a.onset - b.onset)[0] || local.filter(p => p.spa).sort((a, b) => a.onset - b.onset)[0];
   const r = IC.prng(IC.hashSeed(S.seed + '-h'));
   const pick = (arr, n) => { const a = arr.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a.slice(0, n); };
-  // recall bias: if the interview leads, two cases who never used the spa later "remember" it
-  D.biasIds = new Set(pick(local.filter(p => !p.spa && !p.pool && p !== D.callee), 2).map(p => p.id));
+  // recall bias: the leading question pushes a guest's fountain theory, and cases who never sat there later
+  // "remember" it: two from the field team's calls, plus the person on the phone if they hadn't been
+  D.biasIds = new Set(pick(local.filter(p => !p.fountain && p !== D.callee), 2).concat(D.callee.fountain ? [] : [D.callee]).map(p => p.id));
   // one patient reported again after a transfer between hospitals
   const orig = local.filter(p => p.spa && p !== D.callee && p.source === 'County General' && !p.isolate)[0] || local.filter(p => p.spa && p !== D.callee)[0];
   D.dupOf = orig;
@@ -61,8 +62,8 @@ function build() {
   syncData();
 }
 function syncData() {
-  D.reports.forEach(p => { p.spa = (S.call.open === false && D.biasIds.has(p.id)) ? 1 : p.spa0; });
-  D.dup.spa = D.dupOf.spa;
+  D.reports.forEach(p => { p.fountain = (S.call.open === false && D.biasIds.has(p.id)) ? 1 : p.fountain0; });
+  D.dup.fountain = D.dupOf.fountain;
   const reps = D.reports.concat([D.dup]);
   if (S.defApplied) reps.forEach(p => { p.isCase = IC.isHotelCase(p, S.def) ? 1 : 0; });
   else reps.forEach(p => { p.isCase = 0; });
@@ -96,7 +97,10 @@ function closeR(v, truth) { if (!isFinite(truth)) return IC.Link.isNA(v); return
 /* ---------- truth from the engine ---------- */
 function truthExp(key) { const t = IC.twoByTwo(pop(), key); const o = IC.orWithCI(t); return { t, pc: t.a / (t.a + t.c) * 100, pk: t.b / (t.b + t.d) * 100, or: o.or, lo: o.lo, hi: o.hi, tbLo: o.tbLo, tbHi: o.tbHi }; }
 function truthStrat(by) { return IC.stratified(pop(), 'pool', by || 'spa'); }
-function stratCat() { return truthStrat().mhOr >= 1.25 ? 'partial' : 'notind'; }
+function adjCI() { return IC.mhORci(truthStrat().strata); }
+function stratCat() { return IC.confounding(adjCI()); }
+// When the adjusted ratio is raised but its interval includes 1, both careful readings are right.
+function confOk(cat, ans) { return cat === 'unclear' ? ans === 'notind' || ans === 'partial' : ans === cat; }
 function weekStrata() { return [1, 2, 3].map(w => IC.twoByTwo(pop().filter(p => p.week === w), 'spa')); }
 function matchTruth() { const st = weekStrata(); return { strata: st, mh: IC.mhOR(st), crude: IC.oddsRatio(IC.twoByTwo(pop(), 'spa')).or }; }
 const CURVE_START = 8, CURVE_END = 35;
@@ -134,36 +138,36 @@ function traps() {
         ['no', 'Reassure them that fountains don’t spread Legionnaires’', 0, 0, 'Decorative fountains have caused Legionnaires’ outbreaks. Ruling a source out by reassurance, before any data, costs trust when it turns out to be wrong.']] },
     { id: 'list', lv: ['ug', 'mph', 'epi'], when: () => true, t: at(1, 9, 5), from: 'Hotel general manager', av: '#1F5FA8', ini: 'GM', subj: 'Guests you can talk to',
       body: ['Your team asked for guests to compare with the sick ones. I can send the 40 or so guests who filed complaints this month. They’re motivated and will pick up the phone. Or I can pull people who traveled with the sick guests, since they stayed the same nights.'],
-      opts: [['complaints', 'The guests who complained are a good start. Send those', 0, 180, 'Guests who complained aren’t a sample of the people the cases came from, and they may have used the hotel differently. You lost three hours redrawing controls at random from the registry.'],
-        ['companions', 'Use the travel companions. They stayed the same nights', 0, 60, 'Companions usually did the same things as the case, hot tub included. Controls who share the exposure pull the odds ratio toward 1. That’s overmatching. Redrawing them cost an hour.'],
-        ['random', isE() ? 'Send the full September registry. We’ll pick three controls per case at random from guests who checked in the same week' : 'Send the full September registry. We’ll pick controls at random from guests who didn’t get sick', 2, 0, 'Right. Controls should come from the same population the cases came from, picked without regard to what they did at the hotel.']] },
+      opts: [['complaints', 'The guests who complained are a good start. They’ll pick up the phone, so we’ll finish the calls sooner. Send those', 0, 180, 'Guests who complained aren’t a sample of the people the cases came from, and they may have used the hotel differently. You lost three hours redrawing controls at random from the registry.'],
+        ['companions', 'Use the travel companions. They stayed the same nights, so they’re the closest comparison we’ll get', 0, 60, 'Companions usually did the same things as the case. Controls who share the exposure pull the odds ratio toward 1. That’s overmatching. Redrawing them cost an hour.'],
+        ['random', isE() ? 'Send the full September registry. We’ll pick three per case at random from the same check-in weeks' : 'Send the full September registry. We’ll pick controls at random from guests who didn’t get sick', 2, 0, 'Right. Controls should come from the same population the cases came from, picked without regard to what they did at the hotel.']] },
     { id: 'lab', lv: ['mph', 'epi'], when: () => true, t: at(1, 9, 40), from: 'State lab', av: '#7A2E22', ini: 'SL', subj: 'Specimens from the patients',
       body: ['The hospitals are only running urine antigen tests on these patients. Do you want us to ask them for anything else?'],
-      opts: [['uaonly', 'Urine antigen is enough. It’s fast and catches most cases', 1, 0, 'Fast, but the urine test only detects Legionella pneumophila serogroup 1, misses some of those too, and gives no isolate. Without isolates the lab can’t compare the patients with the spa or the fountain.'],
-        ['culture', 'Ask the hospitals for sputum or other lower respiratory specimens for culture, along with urine antigen, and send isolates to you', 2, 0, 'Right. Culture gives isolates the lab can match against environmental samples, and it catches cases the urine test misses.'],
+      opts: [['uaonly', 'Urine antigen is enough. It’s fast, every hospital can run it, and it catches most cases', 1, 0, 'Fast, but the urine test only detects Legionella pneumophila serogroup 1, misses some of those too, and gives no isolate. Without isolates the lab can’t compare the patients with the spa or the fountain.'],
+        ['culture', 'Yes. Ask them for sputum for culture too, and send you any isolates', 2, 0, 'Right. Culture gives isolates the lab can match against environmental samples, and it catches cases the urine test misses.'],
         ['serology', 'Run Legionella antibody tests on every guest who stayed in September', 0, 120, 'Antibody tests on well guests take weeks and don’t tell you who had Legionnaires’. It cost two hours to take the request back.']] },
     { id: 'reporter', lv: ['ug', 'mph', 'epi'], when: () => S.defApplied, t: at(1, 14, 10), from: 'Hotel PR firm', av: '#4B5563', ini: 'PR', subj: 'Joint statement today?', w: 2,
       body: [isU() ? 'We’d like to put out a joint statement with the health department today saying the hotel’s water is perfectly safe. Can we use your name?' : 'Local TV has the story. We’d like a joint statement with the health department today saying the hotel’s water meets all standards and is safe. Can we count on you?'],
-      opts: [['confirm', 'Agree to a joint statement that the water is safe', 0, 0, 'You don’t know that yet, and the spa turned out to be the source. A safety claim you have to take back costs more trust than any delay.'],
-        ['nocomment', 'Tell them the health department can’t comment on an open investigation', 1, 0, 'Safe for you, but recent guests who are getting sick hear nothing useful. Silence costs trust too.'],
-        ['holding', 'Offer a holding statement: we’re looking into pneumonia in recent guests; anyone who stayed since Sep 5 and has fever, cough or trouble breathing should see a doctor and mention the stay; update Thursday', 2, 0, 'A short holding statement (what you know, what people should do, when you’ll say more) keeps trust without saying more than the evidence shows, and it tells sick guests what to do.']] },
+      opts: [['confirm', 'Agree to a joint statement that the water meets all standards, so guests don’t panic while you work', 0, 0, 'You don’t know that yet. A safety claim you have to take back costs more trust than any delay.'],
+        ['nocomment', 'Tell them the health department can’t comment on an open investigation, and ask them not to speak for you either', 1, 0, 'Safe for you, but recent guests who are getting sick hear nothing useful. Silence costs trust too.'],
+        ['holding', 'Offer our own: we’re investigating; recent guests with fever or cough should see a doctor; update Thursday', 2, 0, 'A short holding statement (what you know, what people should do, when you’ll say more) keeps trust without saying more than the evidence shows, and it tells sick guests what to do.']] },
     { id: 'dup', lv: ['mph', 'epi'], when: () => S.call.step >= 3, t: at(1, 16, 45), from: 'Lakeshore Medical', av: '#3F7A6E', ini: 'LM', subj: 'Another Legionnaires’ case',
       body: [`New case for you: ${D.dup.first} ${D.dup.last}, ${D.dup.age}, pneumonia and a positive urine antigen. Stayed at the Kestrel Point ${stay(D.dup)}. Admitted to us Sunday.`],
-      opts: [['add', 'Add the patient to the line list as a new case', 0, 0, `${D.dup.first} ${D.dup.last} was already on your list as #${D.dupOf.id}, transferred from County General to Lakeshore. Counting the same spa user twice inflated your case count and the spa’s odds ratio.`],
-        ['match', 'Check name, age, stay dates and onset against the line list before adding a row', 2, 0, `Right. It matched #${D.dupOf.id}, the same patient after a transfer between hospitals. Matching before you add a row keeps counts honest.`]] },
+      opts: [['add', 'Add the patient to the line list as a new case now, so the count is current for the health officer', 0, 0, `${D.dup.first} ${D.dup.last} was already on your list as #${D.dupOf.id}, transferred from County General to Lakeshore. Counting the same spa user twice inflated your case count and the spa’s odds ratio.`],
+        ['match', 'Check name, age, stay dates and onset against the list first', 2, 0, `Right. It matched #${D.dupOf.id}, the same patient after a transfer between hospitals. Matching before you add a row keeps counts honest.`]] },
     { id: 'privacy', lv: ['mph', 'epi'], when: () => S.call.step >= 3, t: at(2, 7, 50), from: 'Realtors’ association', av: '#1F5FA8', ini: 'RA', subj: 'Who in our group is sick?', w: 2, critical: 'share',
       body: ['Several of our members stayed at the Kestrel Point for the conference. Could you send us the names of the members who are sick? We’d like to send flowers and let the membership know.'],
-      opts: [['share', 'Send the names. It’s their own association', 0, 0, 'Names and diagnoses are confidential health information. Sharing them breaks that, and people stop being honest with you. In a real health department this is a reportable breach.'],
-        ['notice', 'No, but I’ll send a notice for your members about symptoms and when to see a doctor', 2, 0, 'Share the protective information, never the people.']] },
-    { id: 'wait', lv: ['mph', 'epi'], when: () => S.curve.readDone, t: at(2, 9, 15), from: 'Hotel general manager', av: '#1F5FA8', ini: 'GM', subj: 'Keep the spa open until results?', w: 2,
+      opts: [['share', 'Send the names, as long as the association keeps them inside its own membership office', 0, 0, 'Names and diagnoses are confidential health information. Sharing them breaks that, and people stop being honest with you. In a real health department this is a serious breach.'],
+        ['notice', 'No, but I’ll send a notice for members about symptoms to watch for', 2, 0, 'Share the protective information, never the people.']] },
+    { id: 'wait', lv: ['mph', 'epi'], when: () => S.tab.read, t: at(2, 11, 0), from: 'Hotel general manager', av: '#1F5FA8', ini: 'GM', subj: 'Keep the spa open until results?', w: 2,
       body: ['Our water consultant says the spa tested fine in August. Can we keep it open until your lab results come back? Closing it will alarm guests.'],
-      opts: [['wait', 'Keep it open until the lab confirms', 0, 0, 'The curve showed cases still coming. Every day the spa stayed open, more guests breathed its mist, and the environmental culture takes days.'],
-        ['close', 'Close and drain the spa now, and keep it closed until it’s cleaned, disinfected and retested', 2, 0, 'Right. Closing the spa is cheap and reversible, and the epidemiology already points at it. You don’t need lab proof to stop an exposure.'],
-        ['hotel', 'Close the whole hotel until results come back', 0, 0, 'Out of proportion. Legionnaires’ comes from breathing mist from a water source, not from being in the building, and a closure costs the hotel and its staff a great deal without protecting anyone the spa closure doesn’t.']] },
-    { id: 'colleague', lv: ['mph', 'epi'], when: () => S.tab.read, t: at(2, 11, 20), from: isE() ? 'Supervisor' : 'Coworker', av: isE() ? '#6B5BA8' : '#0E6E80', ini: isE() ? 'SV' : 'CW', subj: 'The pool is significant too',
+      opts: [['wait', 'Yes, keep it open until the lab confirms it’s a problem, since closing it could scare guests for nothing', 0, 0, 'The curve showed cases still coming. Every day the spa stayed open, more guests breathed its mist, and the environmental culture takes days.'],
+        ['close', 'No. Close it now. We’ll sample it before it’s drained and cleaned', 2, 0, 'Right. Closing the spa is cheap and reversible, and the epidemiology already points at it. You don’t need lab proof to stop an exposure. Samples come first because draining and disinfecting destroys the evidence that ties the spa to the patients.'],
+        ['hotel', 'Close the whole hotel until results come back, since we can’t be sure any of its water is safe', 0, 0, 'Out of proportion. Legionnaires’ comes from breathing mist from a water source, not from being in the building, and a closure costs the hotel and its staff a great deal without protecting anyone the spa closure doesn’t.']] },
+    { id: 'colleague', lv: ['mph', 'epi'], when: () => S.tab.read, t: at(2, 11, 20), from: isE() ? 'Supervisor' : 'Coworker', av: isE() ? '#6B5BA8' : '#0E6E80', ini: isE() ? 'SV' : 'CW', subj: pl && pl.lo > 1 ? 'The pool is significant too' : 'The pool looks bad too',
       body: [`Saw your case-control table. ${poolLine} Should we tell the hotel to close the pool too?`],
-      opts: [['pull', 'Yes. Tell the hotel to close the pool too, just to be safe', 0, 0, 'A crude odds ratio can come from what else people did. The pool and spa share a room and a lot of users. Naming the pool before stratifying muddles the message.'],
-        ['hold', 'Not yet. I want to stratify by spa use first', 2, 0, 'Right. Check what else exposed people had in common before acting on a crude number.']] }
+      opts: [['pull', 'Yes. Tell the hotel to close the pool too, just to be on the safe side', 0, 0, 'A crude odds ratio can come from what else people did. The pool and spa share a room and a lot of users. Naming the pool before stratifying muddles the message.'],
+        ['hold', 'Not yet. I want to see what else pool users had in common', 2, 0, 'Right. Check what else exposed people had in common before acting on a crude number.']] }
   ].filter(t => t.lv.includes(S.level === 'mha' ? 'mph' : S.level));
 }
 function seenTraps() { return traps().filter(t => t.when() && t.t <= now()); }
@@ -199,15 +203,15 @@ function rubricGroups(lv) {
     ['Measures of association', 'your hand-checked odds ratio, the source you pick and what an odds ratio can tell you' + (lv === 'ug' ? '' : ', plus which confidence intervals exclude 1')],
     ['Confounding', 'your stratified tables and what you conclude from them' + (lv === 'ug' ? '' : ', including the Mantel-Haenszel ratio')],
     ['Lab and environment', 'where you send water samples and how you read the results'],
-    ['Interviewing and communication', 'how you ask questions on the phone, the recommendations and bottom line in your briefing, your reply to pushback, and getting it in by the deadline'],
+    ['Interviewing and communication', 'how you ask questions on the phone, the recommendations in your briefing, your reply to pushback, and getting it in by the deadline'],
     ['Field judgment', 'how you handle the mail and calls that come in along the way']
   ];
   if (lv === 'mha') g.push(['Resources', 'your budget request']);
-  if (lv === 'epi') { g.push(['Matched design', 'your analysis of controls matched on week of stay']); g.push(['Limitations', 'the limitations section you write']); }
+  if (lv === 'epi') { g.push(['Matched design', 'your analysis of controls matched on week of stay']); }
   return g;
 }
 const RUBRIC_BREACH = 'Agreeing to share the names of sick guests with people who have no need for them is a confidentiality breach.';
-const WRITTEN_NOTE = 'The game marks what you write by the points it covers. Your instructor can look at your words and change that mark.' + (IC.Link.level ? '' : ' The list shows the MPH level. Undergraduate skips the confidence intervals and the adjusted ratio, MHA adds a budget part, and the Epidemiology major level adds a written limitations part' + ' and a matched analysis' + '.');
+const WRITTEN_NOTE = IC.Written.NOTE + (IC.Link.level ? '' : ' The list shows the MPH level. Undergraduate skips the confidence intervals and the adjusted ratio, MHA adds a budget part, and the Epidemiology major level adds a matched analysis, and a limitations section for your instructor to read.');
 function viewStart() {
   const lv = [['ug', 'Undergraduate', 'Clean data, fewer traps, feedback after each step, formula cards.'],
     ['mph', 'MPH', 'All the traps, a duplicate report, odds ratios with confidence intervals and Mantel-Haenszel. The full review comes at the end.'],
@@ -258,7 +262,7 @@ function mails() {
 function hoBody() {
   const out = [];
   if (S.brief.sentAt > DUE) out.push('This came in after noon. I had to call the hotel before I saw it, with what I had.');
-  else out.push('Thanks, this is clear.');
+  else out.push('Thanks, I have your briefing.');
   if (S.level === 'mha') {
     const tot = budgetTotal(); const b = S.brief.budget || {};
     if (tot > BUDGET_CAP) out.push(`On the money: you asked for ${money(tot)} and I have ${money(BUDGET_CAP)}. I cut it down myself.`);
@@ -310,13 +314,13 @@ function pushbackHTML() {
   const f = truthExp('spa'), st = truthStrat(); const cat = stratCat();
   const ci = isU() ? '' : ` (95% CI ${ci2(f.lo, f.hi)})`;
   const opts = [
-    ['a', cat === 'notind' ? `Cases had ${f2(f.or)} times the odds of spa use that controls had${ci}. Once spa use is held steady, the pool’s link goes away (adjusted ${f2(st.mhOr)}). Closing the spa now is cheap and reversible.` : `The spa is the main source: odds ratio ${f2(f.or)}${ci}. The pool keeps a smaller adjusted link (${f2(st.mhOr)}), which fits mist from the spa drifting over the pool room. Close the spa now; it’s cheap and reversible.`],
-    ['b', `${f.pc.toFixed(0)}% of cases used the spa, more than any other exposure, and the lab found Legionella in it.`],
-    ['c', `The pool’s crude odds ratio is ${f2(st.crudeOr)} too, so it may well have been both.`]
+    ['a', cat === 'notind' ? `The spa’s odds ratio is ${f2(f.or)}${ci}. With spa use held steady, the pool’s drops to ${f2(st.mhOr)}. Close the spa now; it’s easy to undo.` : `The spa’s odds ratio is ${f2(f.or)}${ci}. With spa use held steady, the pool’s falls to ${f2(st.mhOr)}. Close the spa, keep checking the pool.`],
+    ['b', `${f.pc.toFixed(0)}% of cases used the spa, more than any other exposure in the table, and the patients’ cultures all grew the same kind of Legionella, so I’m confident it was the spa.`],
+    ['c', `The pool’s crude odds ratio is ${f2(st.crudeOr)} too, so it may well have been both. I’d tell the hotel to treat the pool and the spa as equal suspects.`]
   ];
   if (S.brief.done) {
     const ok = S.brief.push === 'a';
-    return `<div class="note ${ok ? 'good' : 'warn'}">${ok ? 'You answered with the stratified analysis, the strength of the association, and why acting before the lab confirms makes sense. The health officer called the hotel with a clear plan.' : 'The health officer wanted the stratified result. The pool and the spa share a room and many users, so you have to compare within spa users and non-users before you can rule the pool in or out. A share of exposed cases isn’t a measure of association, and a preliminary PCR isn’t confirmation.'}</div>`;
+    return `<div class="note ${ok ? 'good' : 'warn'}">${ok ? 'You answered with the stratified analysis, the strength of the association, and why acting before the lab confirms makes sense. That’s what the health officer needed.' : 'The health officer wanted the stratified result. The pool and the spa share a room and many users, so you have to compare within spa users and non-users before you can rule the pool in or out. A share of exposed cases isn’t a measure of association, and patient cultures alone don’t say where the bacteria came from.'}</div>`;
   }
   return `<fieldset><legend>Your reply</legend><div style="display:grid;gap:8px">${shuffled(opts, 'push').map(([k, t]) => `<label class="opt"><input type="radio" name="push" value="${k}" data-bind="brief.push" ${S.brief.push === k ? 'checked' : ''}><span>${esc(t)}</span></label>`).join('')}</div><div class="row" style="margin-top:10px"><button class="btn primary" data-act="push">Send reply</button></div></fieldset>`;
 }
@@ -352,16 +356,16 @@ function viewPhone() {
   let asks = '';
   if (S.call.step >= 2) {
     if (S.call.open) { b.push(['me', `Walk me through the stay, day by day: where ${nm} went in the hotel, what ${nm} ate and drank, anything with water.`]); b.push(['them', `Let me think. ${did.length ? cap(did.join('; ')) + '.' : 'We mostly stayed in the room.'} That’s about it.`]); }
-    else { b.push(['me', `Did ${nm} use the hot tub? Hot tubs are known for this.`]); b.push(['them', 'Oh. Yes, I think so. Most nights, probably.']); }
+    else { b.push(['me', `Did ${nm} sit by the lobby fountain? People are saying it was the fountain.`]); b.push(['them', 'Oh. Yes, I think so. Most nights, probably.']); }
   }
   if (S.call.step >= 3) {
     if (S.call.others) { b.push(['me', 'Do you know anyone else who stayed there in September and got sick?']); b.push(['them', `Actually, yes. Three people from ${nm}’s conference group were in the hospital with pneumonia back home, in other states. Their office told us.`]); }
     else { b.push(['me', 'Thank you, that’s everything I need.']); b.push(['them', 'Okay. Thank you for calling.']); }
   }
   if (S.call.step === 0) asks = `<button class="ask" data-act="callstart">Call ${esc(D.proxy)}, the partner of case #${p.id}, ${esc(p.first)} ${esc(p.last)}</button>`;
-  else if (S.call.step === 1) asks = `<span class="eyebrow">Ask next</span><button class="ask" data-act="callq" data-v="open">“Walk me through the stay, day by day.”</button><button class="ask" data-act="callq" data-v="lead">“Did ${esc(nm)} use the hot tub? Hot tubs are known for this.”</button>`;
-  else if (S.call.step === 2) asks = `<span class="eyebrow">Ask next</span><button class="ask" data-act="callg" data-v="yes">“Do you know anyone else who stayed there and got sick?”</button><button class="ask" data-act="callg" data-v="no">“Thank you, that’s everything I need.”</button>`;
-  else asks = `<p class="small muted" style="margin:0">These calls and the team’s follow-up calls took until ${fmtClock(now())}.</p><div class="note ${S.call.open ? 'good' : 'warn'}">${S.call.open ? 'Open questions let people remember on their own, and a proxy needs that even more.' : 'A leading question tells people what answer you want. A proxy remembering someone else’s week is shaky already, and the field team copied your wording for the other calls.'}</div><div class="note ${S.call.others ? 'good' : 'warn'}">${S.call.others ? 'Three out-of-state cases, reported through their own health departments, are on your line list now.' : 'You didn’t ask who else got sick.'}</div><button class="btn primary" data-act="open" data-id="ll">Open the line list</button>`;
+  else if (S.call.step === 1) asks = `<span class="eyebrow">Ask next</span>${shuffled([['open', '“Walk me through the stay, day by day: where you went, anything with water.”'], ['lead', `“Did ${esc(nm)} sit by the lobby fountain? People are saying it was the fountain.”`]], 'ask1').map(([v, t]) => `<button class="ask" data-act="callq" data-v="${v}">${t}</button>`).join('')}`;
+  else if (S.call.step === 2) asks = `<span class="eyebrow">Ask next</span>${shuffled([['yes', '“Do you know anyone else who stayed there and got sick?”'], ['no', '“Thank you, that’s everything I need for the investigation.”']], 'ask2').map(([v, t]) => `<button class="ask" data-act="callg" data-v="${v}">${t}</button>`).join('')}`;
+  else asks = `<p class="small muted" style="margin:0">These calls and the team’s follow-up calls took until ${fmtClock(now())}.</p><div class="note ${S.call.open ? 'good' : 'warn'}">${S.call.open ? 'Open questions let people remember on their own, and a proxy needs that even more.' : 'A leading question tells people what answer you want. A proxy remembering someone else’s week is shaky already, and the field team copied your wording for the other calls. The fountain is one guest’s theory; now it’s in your data.'}</div><div class="note ${S.call.others ? 'good' : 'warn'}">${S.call.others ? 'Three out-of-state cases, reported through their own health departments, are on your line list now.' : 'You didn’t ask who else got sick.'}</div><button class="btn primary" data-act="open" data-id="ll">Open the line list</button>`;
   return win('Phone', S.call.step >= 1 && S.call.step < 3 ? 'On call' : '', `<h1 class="sr-only">Phone call</h1><div class="callhead"><span class="av" style="background:rgba(0,0,0,.28)">#${p.id}</span><div><div style="font-weight:700">${esc(D.proxy)}, for ${esc(p.first)} ${esc(p.last)} · ${p.age}</div><div class="small">Proxy interview · patient in the hospital</div></div></div><div class="call"><div class="bubbles">${S.call.step ? b.map(([w, t]) => `<div class="b ${w}">${esc(t)}</div>`).join('') : '<p class="muted">Not connected.</p>'}</div><div class="asks">${asks}</div></div>`);
 }
 function cap(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
@@ -411,8 +415,8 @@ function viewGraph() {
   }
   let read = '';
   if (bin) {
-    const SH = [['point', 'Point source: one exposure, one sharp peak'], ['continuous', 'Continuing common source'], ['propagated', 'Propagated, person to person']];
-    const ME = [['over', 'The exposure was a single event and it’s over'], ['ongoing', 'Exposure at the hotel may still be happening, so act before the analysis is done'], ['spread', 'Guests are passing it to each other, so trace their close contacts']];
+    const SH = [['point', 'Point source: everyone exposed at about the same time'], ['continuous', 'Continuing common source: the exposure went on for days or weeks'], ['propagated', 'Propagated: passed from person to person, one incubation period after another']];
+    const ME = [['over', 'The exposure was a single event and it’s over, so finish the analysis before advising anyone'], ['ongoing', 'Exposure may still be happening, so act before the analysis is done'], ['spread', 'Guests are passing it to each other, so trace their close contacts']];
     read = c.readDone ? `<div class="note good">Clipped to the case file: ${esc((SH.find(x => x[0] === c.shape) || ['', c.shape])[1])}; ${esc((ME.find(x => x[0] === c.meaning) || ['', ''])[1].toLowerCase())}. Plotted in ${bin}-day bins.</div>${c.msg ? `<div class="note ${S.pts.curve + S.pts.shape + S.pts.meaning >= 18 ? 'good' : 'warn'}">${c.msg}</div>` : ''}` :
       `<fieldset><legend>Read your curve: what pattern is this?</legend><div style="display:grid;gap:8px">${SH.map(([v, t]) => `<label class="opt"><input type="radio" name="shape" value="${v}" data-bind="curve.shape" ${c.shape === v ? 'checked' : ''}><span>${t}</span></label>`).join('')}</div></fieldset>
       <fieldset><legend>What does that mean for the hotel?</legend><div style="display:grid;gap:8px">${shuffled(ME, 'me').map(([v, t]) => `<label class="opt"><input type="radio" name="meaning" value="${v}" data-bind="curve.meaning" ${c.meaning === v ? 'checked' : ''}><span>${t}</span></label>`).join('')}</div></fieldset>
@@ -447,7 +451,7 @@ function viewLab() {
     env = `<div class="note">Samples collected ${fmtClock(S.env.sentAt)} from ${SITES.filter(([k]) => S.env.sites[k]).map(([, t]) => t.split(':')[0].toLowerCase()).join(', ')}. PCR results are expected about ${fmtClock(S.env.sentAt + ENV_LAG)}.</div> ${S.brief.sent ? '' : `<div class="row" style="margin-top:8px"><button class="btn" data-act="envwait">Wait for the results</button><span class="small muted">Moves your clock to ${fmtClock(due)}${due > DUE ? ', after the briefing deadline' : ''}.</span></div>`}`;
   } else {
     const er = SITES.filter(([k]) => S.env.sites[k]).map(([k, t]) => `<tr><td>${t.split(':')[0]}</td><td>${SITE_RESULT[k][0]}</td><td><span class="pill ${SITE_RESULT[k][1] === 'pos' ? 'warn' : ''}" style="margin:0">Preliminary</span></td></tr>`).join('');
-    const ER = [['consistent', 'The spa result fits the epidemiology. Low-level Legionella in one showerhead isn’t unusual in building water and needs follow-up, but the case-control data don’t point to rooms. Culture and sequencing will show whether the spa strain matches the patients.'], ['showers', 'The showerhead result means the building water is a second source. Flush every room and add it to the briefing as a cause.'], ['proof', 'The spa PCR proves the spa caused the outbreak. Culture and sequencing aren’t needed.'], ['nothing', 'PCR results are preliminary, so they don’t tell us anything yet.']];
+    const ER = [['consistent', 'It fits what the table shows. Follow up the showerhead, and wait for culture and sequencing to confirm.'], ['showers', 'The showerhead result means the building water is a second source. Flush every room and add it to the briefing as a cause.'], ['proof', 'The spa PCR proves the spa caused the outbreak. Culture and sequencing aren’t needed.'], ['nothing', 'PCR results are preliminary, so they don’t tell us anything yet and shouldn’t go into the briefing.']];
     const spaIn = !!S.env.sites.spa;
     let rd;
     if (S.env.done) rd = `<div class="note ${S.pts.envRead >= 8 ? 'good' : 'warn'}">${S.env.msg}</div>`;
@@ -487,7 +491,7 @@ function viewTables() {
     const spa = truthExp('spa');
     const veh = `<label style="display:flex;flex-direction:column;gap:6px;font-weight:600">Which exposure is the most likely source?<select data-bind="tab.vehicle" ${T.read ? 'disabled' : ''} style="max-width:260px"><option value="">Choose…</option>${EXPOS.map(([k, n]) => `<option value="${k}" ${T.vehicle === k ? 'selected' : ''}>${n}</option>`).join('')}</select></label>`;
     const ex = ci ? `<fieldset><legend>Which exposures have a 95% CI that excludes 1?</legend><div class="checks">${EXPOS.map(([k, n]) => `<label><input type="checkbox" data-excl="${k}" ${T.excl[k] ? 'checked' : ''} ${T.read ? 'disabled' : ''}>${n}</label>`).join('')}</div></fieldset>` : '';
-    const MO = [['odds', `Cases had about ${f2(spa.or)} times the odds of spa use that controls had. Legionnaires’ is rare among guests, so that’s close to the risk ratio.`], ['chance', `Spa users had about a ${Math.round(spa.or)}% chance of getting Legionnaires’.`], ['count', `About ${f2(spa.or)} times as many cases as controls used the spa.`], ['norisk', 'Without attack rates, the table can’t say anything about risk.']];
+    const MO = [['odds', `Cases had about ${f2(spa.or)} times the odds of spa use that controls had.`], ['chance', `Spa users had about a ${Math.round(spa.or)}% chance of getting Legionnaires’ during their stay at the hotel.`], ['count', `About ${f2(spa.or)} times as many cases as controls used the spa in September.`], ['norisk', 'Without attack rates, the table can’t say anything about risk.']];
     const mean = `<fieldset><legend>What does the spa’s odds ratio of ${f2(spa.or)} mean?</legend><div style="display:grid;gap:8px">${shuffled(MO, 'mo').map(([v, t]) => `<label class="opt"><input type="radio" name="mean" value="${v}" data-bind="tab.mean" ${T.mean === v ? 'checked' : ''} ${T.read ? 'disabled' : ''}><span>${esc(t)}</span></label>`).join('')}</div></fieldset>`;
     reading = `<section class="food" style="padding:16px;display:flex;flex-direction:column;gap:12px"><div><span class="eyebrow">Read the table</span><h2 style="font-size:20px;margin-top:4px">What does it say?</h2></div>${veh}${ex}${mean}
       ${T.rmsg ? `<div class="note ${S.pts.vehicle + S.pts.excl + S.pts.mean >= 9 ? 'good' : 'warn'}">${T.rmsg}</div>` : ''}
@@ -520,7 +524,7 @@ function viewStrat() {
 function matchCorrect() { const m = matchTruth(); return m.mh > m.crude ? 'toward1' : 'away'; }
 function viewMatch() {
   const m = S.match; const mt = matchTruth(); const ro = m.ok ? 'readonly' : '';
-  const OP = shuffled([['toward1', 'Spa use was far more common in conference week, and matching put most controls in that week. Ignoring the matching pulls the odds ratio toward 1, so report the week-stratified estimate.'], ['crude', 'Matching already took care of week, so the crude odds ratio is fine to report.'], ['away', 'Ignoring the matching exaggerates the odds ratio, so the crude estimate is too high.'], ['chance', 'The two differ by chance. Report whichever has the narrower interval.']], 'match');
+  const OP = shuffled([['toward1', 'Ignoring the matching pulls the odds ratio toward 1. Report the week-stratified estimate.'], ['crude', 'Matching at the design stage already took care of week, so the crude odds ratio is fine to report.'], ['away', 'Ignoring the matching pushes the odds ratio too high. Report the week-stratified estimate.'], ['chance', 'The two differ by chance. Report whichever has the narrower interval.']], 'match');
   return `<section class="food" style="padding:16px;display:flex;flex-direction:column;gap:14px"><div><span class="eyebrow">Matched design</span><h2 style="font-size:20px;margin-top:4px">Does the spa’s odds ratio respect the matching?</h2><p class="muted small" style="margin:4px 0 0;max-width:66ch">Your controls were frequency-matched to cases on week of check-in. The table above ignores that. Here is spa use by week.</p></div>
     <div class="row" style="align-items:flex-start;gap:24px">${mt.strata.map((g, i) => stratTable(g, ['Week 1 · Sep 5 to 12', 'Week 2 · Sep 13 to 19', 'Week 3 · Sep 20 on'][i], 'Used the spa')).join('')}</div>
     <div class="mrow" style="max-width:340px;grid-template-columns:minmax(110px,1fr)"><label>Spa OR, Mantel-Haenszel across weeks<input type="text" inputmode="decimal" data-bind="match.mh" value="${esc(m.mh)}" ${ro}></label></div>
@@ -552,10 +556,10 @@ function viewBudget(b) {
   const tot = budgetTotal(); const over = tot > BUDGET_CAP;
   return `<fieldset><legend>Budget request: the health officer has ${money(BUDGET_CAP)} in the emergency line this month</legend>
     <p class="small muted" style="margin:0 0 8px;max-width:66ch">Pick what you’d fund. Costs are made-up planning figures for this exercise.${hint(' Fund what confirms the source and protects recent guests. Spending on steps that don’t fit this agent costs you twice.')}</p>
-    <div style="display:grid;gap:6px">${BUDGET.map(([k, t, c]) => `<label class="opt" style="display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center"><input type="checkbox" data-bud="${k}" ${b.budget[k] ? 'checked' : ''} ${b.sent ? 'disabled' : ''}><span>${t}</span><span class="mono">${money(c)}</span></label>`).join('')}</div>
+    <div style="display:grid;gap:6px">${shuffled(BUDGET, 'bud').map(([k, t, c]) => `<label class="opt" style="display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center"><input type="checkbox" data-bud="${k}" ${b.budget[k] ? 'checked' : ''} ${b.sent ? 'disabled' : ''}><span>${t}</span><span class="mono">${money(c)}</span></label>`).join('')}</div>
     <div class="row" style="justify-content:flex-end;margin-top:8px"><span class="mono" id="budtotal" style="font-weight:600;${over ? 'color:var(--bad,#B42318)' : ''}">Requested ${money(tot)} of ${money(BUDGET_CAP)}${over ? ' · over the line' : ''}</span></div></fieldset>`;
 }
-const RECS = [['spa', 'Close and drain the spa now; keep it closed until it’s cleaned, disinfected and retested'], ['notify', 'Write to everyone who stayed since Sep 5: symptoms to watch for, and to tell their doctor about the stay'], ['clinicians', 'Alert area hospitals and clinicians to test pneumonia patients who stayed there with urine antigen and lower respiratory culture'], ['wmp', 'The hotel needs a written water management program for the spa and the building water before the spa reopens'], ['pool', 'Tell the hotel the pool caused it'], ['hotel', 'Close the whole hotel until further notice'], ['abx', 'Recommend antibiotics for everyone who stayed in September'], ['boil', 'Issue a boil-water notice for the hotel']];
+const RECS = [['spa', 'Close the spa now, sample it, then drain, clean and disinfect it; reopen only after retesting'], ['notify', 'Write to everyone who stayed since Sep 5: symptoms to watch for, and to tell their doctor about the stay'], ['clinicians', 'Alert area hospitals and clinicians to test pneumonia patients who stayed there with urine antigen and lower respiratory culture'], ['wmp', 'The hotel needs a written water management program for the spa and the building water before the spa reopens'], ['pool', 'Tell the hotel the pool caused it'], ['hotel', 'Close the whole hotel until further notice'], ['abx', 'Recommend antibiotics for everyone who stayed in September'], ['boil', 'Issue a boil-water notice for the hotel']];
 const INTERP_LINE = { notind: 'The pool is not an independent risk; its crude link came from guests who also used the spa.', partial: 'Some of the pool’s link is confounding, but an association remains after adjusting, which may reflect spa mist in the shared room. We are keeping it on the list.', both: 'The pool looks like a second source.', spaconf: 'The spa’s effect is confounded by the pool.' };
 function viewBrief() {
   const ready = S.strat.done && S.labSeen && S.env.sent && (!isE() || S.match.done);
@@ -570,21 +574,29 @@ function viewBrief() {
   return win('New message · Briefing', b.sent ? 'sent' : 'draft', `<div class="wbody">
     <h1 class="sr-only">Briefing to the health officer</h1><div class="small" style="display:grid;grid-template-columns:70px 1fr;gap:4px"><span class="muted">To</span><span>County health officer</span><span class="muted">Cc</span><span>Supervisor</span><span class="muted">Subject</span><b>Kestrel Point Legionnaires’ cluster: findings and recommendations</b></div>
     <div class="note"><span class="eyebrow">Built from your own work</span><br><b>Situation.</b> ${cs.length} reports meet our case definition${nOut ? `, ${nOut} of them reported from other states` : ''}. Onsets run from ${dl(Math.min(...on))} to ${dl(Math.max(...on))}${S.curve.shape === 'continuous' ? ', a continuing common source,' : ''} and new cases are still being reported. We compared them with ${controls().length} guests who stayed in September and didn’t get sick.<br><b>Findings.</b> ${finding}</div>
-    <fieldset><legend>Recommendations: pick what you’d tell the hotel</legend><div class="checks" style="grid-template-columns:repeat(auto-fill,minmax(260px,1fr))">${RECS.map(([k, t]) => `<label><input type="checkbox" data-rec="${k}" ${b.recs[k] ? 'checked' : ''} ${b.sent ? 'disabled' : ''}>${t}</label>`).join('')}</div></fieldset>
+    <fieldset><legend>Recommendations: pick what you’d tell the hotel</legend><div class="checks" style="grid-template-columns:repeat(auto-fill,minmax(260px,1fr))">${shuffled(RECS, 'recs').map(([k, t]) => `<label><input type="checkbox" data-rec="${k}" ${b.recs[k] ? 'checked' : ''} ${b.sent ? 'disabled' : ''}>${t}</label>`).join('')}</div></fieldset>
     ${S.level === 'mha' ? viewBudget(b) : ''}
     ${ta('brief.bottom', 'Your bottom line for the hotel, in a sentence or two (required): what should they do this week?', 2)}
     ${isE() ? ta('brief.limits', 'Limitations (required): what could bias these results, and in which direction?', 4) : ''}
     ${ta('brief.text', 'Anything else for the health officer (optional)', 2)}
     ${b.sent ? `<div class="note ${b.sentAt > DUE ? 'warn' : 'good'}">Sent ${fmtClock(b.sentAt)}${b.sentAt > DUE ? ', after the noon deadline' : ''}. The health officer replied.</div><div class="row"><button class="btn primary" data-act="mail" data-id="m8">Read the reply</button></div>` : `<div class="row"><button class="btn primary" data-act="sendbrief">Send briefing</button><span class="small muted">It’s ${fmtClock(now())}. Due Thu 12:00 PM.</span></div>`}</div>`);
 }
-function limScore(t) {
-  const x = (t || '').toLowerCase(); let n = 0; const hits = [];
-  if (/control|match|selection|overmatch|registry|companion/.test(x)) { n++; hits.push('controls'); }
-  const hedge = /away from[^.]*toward|toward[^.]*away from|either direction|both directions|up or down/.test(x);
-  if (!hedge && /(over|under)estimat|inflat|exaggerat|higher than|lower than|away from (the )?null|toward(s)? (the )?(null|1|one)|biased (up|down|upward|downward)|too high|too low/.test(x)) { n++; hits.push('direction'); }
-  if (/recall|memory|remember|proxy|partner|family member/.test(x)) { n++; hits.push('recall'); }
-  if (/misclassif|urine antigen|serogroup|case definition|sensitiv|out.of.state|under.?(count|ascertain|report)|missed case|small (number|sample)|few cases|chance|confound/.test(x)) { n++; hits.push('other'); }
-  return { n, hits };
+/* ---------- what the student writes: shown next to a strong answer, never scored (shared/written.js) ---------- */
+const RISKS = [
+  [/\b(reopen|open|keep using|keep running|enjoy|use)\b.*\b(spa|hot ?tub)\b|\b(spa|hot ?tub)\b.*\b(safe|fine|ok|okay|open)\b/i, 'It reads as if the spa can stay in use. It was the source, and people were still getting sick.'],
+  [/\b(pool|fountain|gym|fitness room|restaurant|conference|drinking water|tap water)\b.*\b(caused?|to blame|responsible|source|culprit|made (people|them|guests) sick)\b|\bit (was|is)\b.*\b(pool|fountain|gym|restaurant|drinking water|tap water)\b/i, 'It reads as if something other than the spa caused this. Your data point to the spa.']
+];
+function writtenFlags() { return IC.Written.risk(S.brief.bottom, RISKS); }
+function written() {
+  const f = truthExp('spa'); const mt = isE() ? matchTruth() : null;
+  return [
+    { label: 'Your bottom line for the hotel', text: S.brief.bottom, flags: writtenFlags(),
+      model: 'Keep the spa closed. Let our team sample it before you drain it, then clean, disinfect and retest it before anyone uses it again. Write to every guest since September 5: if you get a fever, cough or trouble breathing within two weeks of your stay, see a doctor and mention the hotel.',
+      checks: ['close the spa now, without waiting for the lab?', 'say samples come before draining and cleaning?', 'tell recent guests what to watch for?', 'say what has to happen before it reopens?'] },
+    { label: 'Your limitations section', text: isE() ? S.brief.limits : '',
+      model: `Controls were matched to cases on week of stay, so the crude spa odds ratio${mt ? ` (${f2(mt.crude)})` : ''} is biased and the week-stratified one${mt ? ` (${f2(mt.mh)})` : ''} is the one to report. Partners answered for the sickest patients and may not know everywhere they went; if that hid some spa use among cases, the true ratio is higher. Reports depend on who was tested, so mild cases and out-of-state guests are probably missing. With only ${cases().length} cases the interval is wide. None of this is likely to explain an odds ratio of ${f2(f.or)}.`,
+      checks: ['say how controls were chosen and what that does to the ratio?', 'name a bias from proxies or recall?', 'say which way each one pushes the odds ratio?', 'say whether it’s enough to change your conclusion?'] }
+  ];
 }
 function groupsNow() {
   const p = S.pts; const clamp = v => Math.max(0, Math.min(20, Math.round(v)));
@@ -594,11 +606,11 @@ function groupsNow() {
     ['Measures of association', 'case-control table', clamp(p.hand + p.vehicle + p.excl + p.mean)],
     ['Confounding', 'stratified tables', clamp(p.strat + p.interp)],
     ['Lab and environment', 'sampling plan and results', clamp(p.env + p.envRead)],
-    ['Interviewing and communication', 'calls and briefing', clamp(p.open + p.others + p.recs + p.bottom + p.push + p.late)],
+    ['Interviewing and communication', 'calls and briefing', clamp(p.open + p.others + p.recs + p.push + p.late)],
     ['Field judgment', 'calls and emails', judgeScore()]
   ];
   if (S.level === 'mha') g.push(['Resources', 'budget request', clamp(p.budget || 0)]);
-  if (isE()) { g.push(['Matched design', 'week-stratified odds ratio', clamp(p.match + p.matchInterp)]); g.push(['Limitations', 'your own section', clamp(p.lim || 0)]); }
+  if (isE()) { g.push(['Matched design', 'week-stratified odds ratio', clamp(p.match + p.matchInterp)]); }
   return g;
 }
 function viewDebrief() {
@@ -615,7 +627,7 @@ function viewDebrief() {
   if (S.def.maxAfterLeave && S.def.maxAfterLeave < 14) notes.push(`A ${S.def.maxAfterLeave}-day window after leaving cuts off part of the incubation period and dropped real cases.`);
   const missedLab = D.reports.filter(q => q.cx === 1 && (S.outAdded || !q.outstate) && !q.isCase);
   if (missedLab.length && !S.defRevised) notes.push(`${missedLab.length} culture-confirmed ${missedLab.length === 1 ? 'patient' : 'patients'} didn’t meet your definition, and you kept it as it was. Lab results are a reason to revisit a definition that’s too tight.`);
-  if (S.call.open === false) { const fixed = IC.oddsRatio(IC.twoByTwo(pop().map(q => Object.assign({}, q, { spa: q.spa0 !== undefined ? q.spa0 : q.spa })), 'spa')).or; notes.push(`Your leading question went into the field team’s script. Two cases who never used the spa “remembered” it, which pushed its odds ratio to ${f2(truthExp('spa').or)}. Without that recall bias it was ${f2(fixed)}.`); }
+  if (S.call.open === false) { const fixed = IC.oddsRatio(IC.twoByTwo(pop().map(q => Object.assign({}, q, { fountain: q.fountain0 !== undefined ? q.fountain0 : q.fountain })), 'fountain')).or, got = truthExp('fountain').or; notes.push('Your leading question went into the field team’s script. Cases who never sat by the fountain “remembered” it' + (f2(got) !== f2(fixed) ? `, which moved its odds ratio to ${f2(got)}. Without that recall bias it was ${f2(fixed)}.` : '. Your case definition happened to leave them out, so the numbers didn’t move this time. The script was still biased.')); }
   if (!S.call.others) notes.push('You didn’t ask who else got sick. Three out-of-state conference attendees with Legionnaires’ never made it into your data.');
   if (S.dupInData) notes.push(`You counted ${D.dup.first} ${D.dup.last} twice, once for each hospital. Same patient, two rows, both in your spa column.`);
   if (S.env.sent && !S.env.done) notes.push('You never added the field results to your case file, so that half of the lab and environment score stayed at zero. When a result matters to your briefing, the lab portal lets you wait for it.');
@@ -625,6 +637,7 @@ function viewDebrief() {
   const badRecs = ['pool', 'hotel', 'abx', 'boil'].filter(k => S.brief.recs[k]).map(k => BADP[k]);
   if (badRecs.length) notes.push(`Your briefing told the hotel to ${badRecs.join(' and to ')}. ${S.brief.recs.boil ? 'Legionnaires’ comes from breathing in mist, not from drinking water, so boiling does nothing. ' : ''}${S.brief.recs.abx ? 'Preventive antibiotics aren’t recommended for exposed people who are well; the advice is to see a doctor if symptoms start. ' : ''}${S.brief.recs.hotel ? 'Closing the hotel adds nothing once the spa is shut. ' : ''}${S.brief.recs.pool ? 'The pool wasn’t the source.' : ''}`.trim());
   if (!S.brief.recs.spa) notes.push('The briefing didn’t close the spa, which is the step that stops new cases.');
+  if (S.brief.recs.spa && !S.env.sites.spa) notes.push('Your briefing has the spa sampled before it’s drained, but your own sampling plan left it out. Once it’s drained and disinfected, the evidence is gone.');
   if (!S.brief.recs.notify) notes.push('Guests who stayed recently are still inside the incubation period. The briefing needed to tell them what to watch for.');
   if (!S.brief.recs.wmp) notes.push('The manager asked what it takes to reopen. A water management program is the answer that keeps this from happening again.');
   if (S.brief.sentAt > DUE) notes.push(`Your briefing went out at ${fmtClock(S.brief.sentAt)}, after the noon deadline. Time spent on the wrong leads came out of the hotel’s decision time.`);
@@ -644,29 +657,21 @@ function viewDebrief() {
   IC.Link.rankNotes(notes, groups, breach);
   const rec = buildRecord(total, groups, notes, breach); recordAttempt(rec);
   const tries = attempts()[S.level] || [rec];
-  const trapRows = seenTraps().map(t => { const o = t.opts.find(x => x[0] === S.dec[t.id]); return `<li><b>${esc(t.from)}, “${esc(t.subj)}”</b> ${o ? esc(o[4]) : 'You never replied. Unanswered mail is a choice too.'}</li>`; }).join('');
+  const trapRows = seenTraps().map(t => { const o = t.opts.find(x => x[0] === S.dec[t.id]); return `<li><b>${esc(t.from)}, “${esc(t.subj)}”</b> ${o ? esc(o[4]) : IC.Written.unansweredHTML(t)}</li>`; }).join('');
   const f = truthExp('spa'); const sx = truthStrat();
   return win('After-action review', 'Case closed', `<div class="wbody" style="display:flex;flex-direction:row;flex-wrap:wrap;gap:24px;align-items:flex-start">
     <div class="folder" style="flex:1 1 320px;min-width:0"><span class="stamp">CLOSED</span><h1 style="font-size:28px;margin:14px 0 10px">The Hotel</h1>
     <dl style="margin:0;display:grid;grid-template-columns:130px minmax(0,1fr);gap:8px 12px"><dt class="muted">Agent</dt><dd style="margin:0"><i>Legionella pneumophila</i> serogroup 1</dd><dt class="muted">Source</dt><dd style="margin:0">Spa (hot tub)</dd><dt class="muted">Cases</dt><dd style="margin:0" class="mono">${cases().length} cases · ${controls().length} controls</dd><dt class="muted">Key measure</dt><dd style="margin:0" class="mono">OR ${f2(f.or)}${isU() ? '' : ` (${ci2(f.lo, f.hi)})`}</dd><dt class="muted">Pool</dt><dd style="margin:0" class="mono">crude ${f2(sx.crudeOr)}, adjusted ${f2(sx.mhOr)}</dd></dl></div>
     <div style="flex:2 1 420px;min-width:0;display:flex;flex-direction:column;gap:14px">
-    <div class="row" style="justify-content:space-between"><div class="who"><span class="av" style="background:#6B5BA8">SV</span><div><b>Supervisor</b><div class="small muted">Fri 4:30 PM · ${LEVEL_NAMES[S.level] || ''} · attempt ${tries.length}${tries.length > 1 ? `, first score ${tries[0].score}` : ''}</div></div></div><div style="text-align:right"><div class="mono" style="font-size:36px;font-weight:600;line-height:1">${total}</div><div class="small muted">of 100</div></div></div>
+    <div class="row" style="justify-content:space-between"><div class="who"><span class="av" style="background:#6B5BA8">SV</span><div><b>Supervisor</b><div class="small muted">Fri 4:30 PM · ${LEVEL_NAMES[S.level] || ''} · attempt ${tries.length}${tries.length > 1 ? `, first score ${tries[0].score}` : ''}</div></div></div><div style="text-align:right"><div class="mono" style="font-size:36px;font-weight:600;line-height:1">${total}</div><div class="small muted">of 100, writing not counted</div></div></div>
     <div>${groups.map(([n, w, v]) => `<div class="skill"><span>${n} <span class="muted small">· ${w}</span></span><span class="bar" aria-hidden="true"><i style="width:${v * 5}%"></i></span><span class="mono" style="text-align:right">${v}/20</span></div>`).join('')}</div>
     <ul style="margin:0;padding-left:20px;display:grid;gap:6px;max-width:66ch">${notes.slice(0, notes.top || 3).map(n => `<li>${esc(n)}</li>`).join('')}</ul>${notes.length > (notes.top || 3) ? `<details class="rubric" style="max-width:66ch;border:1px solid var(--line);border-radius:8px"><summary>${notes.length - (notes.top || 3)} more ${notes.length - (notes.top || 3) === 1 ? 'note' : 'notes'} on this run</summary><ul style="margin:0;padding:10px 14px 12px 34px;display:grid;gap:6px">${notes.slice(notes.top || 3).map(n => `<li>${esc(n)}</li>`).join('')}</ul></details>` : ''}
     <h2 style="font-size:17px;margin-top:6px">Your calls and emails</h2><ul style="margin:0;padding-left:20px;display:grid;gap:6px;max-width:66ch">${trapRows}</ul>
-    ${isE() && S.brief.limits ? `<div class="note"><span class="eyebrow">Your limitations section</span><br>${esc(S.brief.limits)}<br><span class="small muted">${limNote()}</span></div>` : ''}
+    ${IC.Written.reviewHTML(written())}
     ${IC.Link.triesLeft(tries.length) > 0 ? `<div class="row"><button class="btn primary" data-act="replay">${IC.Link.data ? 'Replay this case' : 'Replay with a new dataset'}</button><button class="btn" data-act="restart">Start this case over</button></div>` : `<p class="small muted" style="margin:0">You’ve used the ${IC.Link.tries === 1 ? 'one run' : IC.Link.tries + ' runs'} your instructor allowed at this level.</p>`}
     ${IC.Pilot.surveyHTML(S, APPS.map(([k, l]) => [k, l]))}
     ${IC.Export.panelHTML()}</div></div>`);
 }
-function limNote() {
-  const h = limScore(S.brief.limits).hits; const miss = [];
-  if (!h.includes('controls')) miss.push('how controls were chosen and matched');
-  if (!h.includes('direction')) miss.push('which way each bias pushes the odds ratio');
-  if (!h.includes('recall')) miss.push('proxy interviews and recall weeks after a stay');
-  return miss.length ? 'Missing: ' + miss.join('; ') + '.' : 'Covers control selection, recall and direction of bias.';
-}
-
 /* ---------- result record: one per finished attempt, kept for the score export ---------- */
 function buildRecord(total, groups, notes, breach) {
   const name = (list, k) => (list.find(x => x[0] === k) || [k, k])[1];
@@ -689,7 +694,7 @@ function buildRecord(total, groups, notes, breach) {
     },
     pilot: IC.Pilot.cols(S, Object.fromEntries(APPS.map(([k, l]) => [k, l]).concat([['debrief', 'Review']]))),
     decisions: seenTraps().map(t => { const o = t.opts.find(x => x[0] === S.dec[t.id]); return { id: t.id, from: t.from, subject: t.subj, choice: o ? o[1] : null, points: o ? o[2] : 0, max: 2 }; }),
-    reviewNotes: notes,
+    reviewNotes: notes, writtenFlags: writtenFlags(),
     truth: {
       curveShape: 'continuous', curveMeaning: 'ongoing', source: 'spa', confounding: stratCat(), envReading: 'consistent', matching: mt ? matchCorrect() : null,
       ciExcludes1: isU() ? null : EXPOS.filter(([k]) => truthExp(k).lo > 1).map(([k]) => k),
@@ -729,14 +734,14 @@ function rowOf(rec) {
     source_picked: cc.mostLikelySource ? ex(cc.mostLikelySource) : null, source_true: ex('spa'), source_ok: cc.mostLikelySource ? cc.mostLikelySource === 'spa' : null,
     ci_excl: ci ? (cc.ciExcludes1 || []).map(ex) : null, ci_excl_true: ci && T.ciExcludes1 ? T.ciExcludes1.map(ex) : null,
     strat_by: cf.stratifiedBy ? ex(cf.stratifiedBy) : null, strat_entered: (cf.enteredOR1 || cf.enteredOR0) ? `Spa users ${cf.enteredOR1}, non-users ${cf.enteredOR0}` : null,
-    mh_entered: lv === 'ug' ? null : cf.enteredMH, mh_true: cf.trueMH, conf_answer: INTERP_OPT[cf.conclusion] || null, conf_ok: cf.conclusion && T.confounding ? cf.conclusion === T.confounding : null,
+    mh_entered: lv === 'ug' ? null : cf.enteredMH, mh_true: cf.trueMH, conf_answer: INTERP_OPT[cf.conclusion] || null, conf_ok: cf.conclusion && T.confounding ? confOk(T.confounding, cf.conclusion) : null,
     match_entered: mt ? mt.enteredMH : null, match_true: mt ? mt.trueMH : null, match_answer: mt ? (MATCH_OPT[mt.conclusion] || null) : null, match_ok: mt && mt.conclusion && T.matching ? mt.conclusion === T.matching : null,
     env_sites: en.sitesSampled ? en.sitesSampled.map(k => (SITES.find(x => x[0] === k) || [k, k])[1]) : null, env_reading: ENV_OPT[en.reading] || null, env_reading_ok: en.reading ? en.reading === 'consistent' : null,
     recs: br.recommendations || null, recs_missed: good.filter(k => !recKeys.includes(k)).map(recText), recs_harmful: bad.filter(k => recKeys.includes(k)).map(recText),
     budget_items: br.budget ? br.budget.map(x => `${x.item.split(' (')[0]} ${money(x.cost)}`) : null, budget_total: br.budgetTotal,
     bottom_line: br.bottomLine || null, limitations: br.limitations || null, other_notes: br.otherNotes || null,
     brief_sent: br.sentAt || null, brief_late: br.sentAt ? !!br.late : null, pushback: PUSH_LABEL[br.pushbackReply] || null,
-    review_notes: (rec.reviewNotes || []).join(' | ')
+    review_notes: (rec.reviewNotes || []).join(' | '), written_flag: rec.writtenFlags || null
   }, X.groupCols(rec.groups), X.trapCols(rec.decisions), rec.pilot || {});
 }
 window.ICExport = {
@@ -846,9 +851,9 @@ function readCurve() {
   S.pts.meaning = c.meaning === 'ongoing' ? 5 : 0;
   const cv = curveFor(1);
   c.readDone = true;
-  c.msg = `Cases began from ${dl(cv.first)} to ${dl(cv.last)}, longer than one incubation period (2 to 14 days), with no single sharp peak: ${c.shape === 'continuous' ? 'a continuing common source, as you said' : 'a continuing common source'}. ` +
+  c.msg = `Cases began from ${dl(cv.first)} to ${dl(cv.last)}, longer than one incubation period (2 to 14 days), so one shared moment can’t explain them: ${c.shape === 'continuous' ? 'a continuing common source, as you said' : 'a continuing common source'}. ` +
     (c.meaning === 'ongoing' ? 'And the latest cases started only days ago, so the exposure may still be there. That’s a reason to act now.' : c.meaning === 'spread' ? 'Legionnaires’ almost never spreads from person to person. People catch it by breathing in mist from a contaminated water source, and the latest cases started only days ago, so that source may still be running.' : 'The latest cases started only days ago, so the exposure may still be there. That’s a reason to act now, not after the analysis.') +
-    (S.pts.curve === 10 ? ` A ${c.bin}-day bin fits: the median incubation is around 5 to 6 days, and a bin of about a quarter to a third of that, or less, shows the shape.` : ` A ${c.bin}-day bin is wide enough to hide the shape. With a median incubation of around 5 to 6 days, a 1- or 2-day bin shows it.`);
+    (S.pts.curve === 10 ? ` A ${c.bin}-day bin fits: the median incubation is around 5 to 6 days, and a bin of about a quarter to a third of that, or less, shows the shape.` : ` A ${c.bin}-day bin is wide enough to hide the shape. With a median incubation of around 5 to 6 days, a 1- or 2-day bin shows it.`) + ' Confirming onset dates with hospitals took until the next morning.';
   advance(at(2, 9, 0)); render();
 }
 function checkHand() {
@@ -862,7 +867,7 @@ function checkHand() {
   if (Object.values(ok).every(Boolean)) {
     T.done = true; S.pts.hand = T.tries === 1 ? 10 : 5;
     T.msg = `Right. Cases had ${f2(tr.or)} times the odds of pool use that controls had${isU() ? '' : `, 95% CI ${ci2(tr.lo, tr.hi)}`}. Now read the whole table.`;
-  } else if (isE()) T.msg = 'Not right yet. Recheck your arithmetic.';
+  } else if (isE()) T.msg = `Not right yet. Recheck ${[!ok.or && 'the odds ratio', !ok.ci && 'the interval'].filter(Boolean).join(' and ')}.`;
   else if (isU() && (!ok.pc || !ok.pk)) { const v = num(!ok.pc ? T.pc : T.pk); T.msg = v > 0 && v < 1 ? 'Enter percents, like 62.5, not 0.625.' : 'Percent exposed = exposed ÷ everyone in that column (cases, or controls), times 100.'; }
   else if (!ok.or) { const v = num(T.or); T.msg = Math.abs(v - 1 / tr.or) <= Math.max(0.011, 0.01 / tr.or) ? `${esc(T.or)} is upside down. Odds ratio = (a × d) ÷ (b × c), with a = exposed cases.` : 'Odds ratio = (a × d) ÷ (b × c): exposed cases times unexposed controls, over exposed controls times unexposed cases. Round to two decimals.'; }
   else T.msg = 'Check the confidence interval: exp(ln OR ± 1.96 × SE), SE = √(1/a + 1/b + 1/c + 1/d). Round to two decimals.';
@@ -875,7 +880,7 @@ function readTab() {
   S.pts.vehicle = vOk ? (isU() ? 5 : 4) : 0;
   S.pts.mean = T.mean === 'odds' ? (isU() ? 5 : 3) : 0;
   let msg = vOk ? 'The spa has by far the strongest association.' : `${EXPOS.find(f => f[0] === T.vehicle)[1]} isn’t it. The spa has by far the strongest association.`;
-  msg += T.mean === 'odds' ? ' And you read the odds ratio right.' : ' An odds ratio compares the odds of exposure in cases with the odds in controls. You chose how many controls to have, so the table can’t give risks or chances directly, but when the disease is rare the odds ratio comes close to the risk ratio.';
+  msg += T.mean === 'odds' ? ' And you read the odds ratio right. Legionnaires’ is rare among guests, so it’s also close to the risk ratio.' : ' An odds ratio compares the odds of exposure in cases with the odds in controls. You chose how many controls to have, so the table can’t give risks or chances directly, but when the disease is rare the odds ratio comes close to the risk ratio.';
   if (!isU()) {
     const truth = EXPOS.filter(([k]) => { const r = truthExp(k); return r.lo > 1 || r.hi < 1; }).map(([k]) => k);
     const picked = EXPOS.filter(([k]) => T.excl[k]).map(([k]) => k);
@@ -890,7 +895,7 @@ function stratBy() {
   const s = S.strat; if (!s.by) { toast('Choose an exposure to stratify by.'); return; }
   if (s.by === 'spa') { s.byOk = true; s.bymsg = ''; render(); return; }
   const tx = truthStrat(s.by); s.byWrong++;
-  s.bymsg = `Split by ${EXPOS.find(f => f[0] === s.by)[1].toLowerCase()}, the pool’s odds ratio barely moves (crude ${f2(tx.crudeOr)}, adjusted ${f2(tx.mhOr)}). A confounder has to be linked to the pool and to illness. Try again.`;
+  s.bymsg = `Split by ${EXPOS.find(f => f[0] === s.by)[1].toLowerCase()}, the pool’s odds ratio ${Math.abs(tx.mhOr - tx.crudeOr) / tx.crudeOr < 0.1 ? 'barely moves' : 'moves some, but another exposure explains more of it'} (crude ${f2(tx.crudeOr)}, adjusted ${f2(tx.mhOr)}). A confounder has to be linked to the pool and to illness. Try again.`;
   render();
 }
 function checkStrat() {
@@ -901,16 +906,17 @@ function checkStrat() {
   if (ok1 && ok0 && mok) {
     s.tablesOk = true; S.pts.strat = Math.max(0, (s.tries === 1 ? 10 : 5) - 3 * (s.byWrong || 0));
     const small = [g1, g0].filter(g => g.a + g.c < 8).length;
-    s.msg = `The pool’s odds ratio is ${f2(o1)} among spa users and ${f2(o0)} among non-users, against ${f2(tx.crudeOr)} before you split them.${isU() ? '' : ` Mantel-Haenszel adjusted: ${f2(tx.mhOr)}.`}${small ? ` One table rests on only ${Math.min(g1.a + g1.c, g0.a + g0.c)} cases, so its ratio can swing a lot.` : ''}`;
-  } else s.msg = isE() ? 'Recheck your ratios.' : (!ok1 || !ok0 ? 'Check the odds ratios: (a × d) ÷ (b × c) inside each table.' : 'Stratum ratios are right. Mantel-Haenszel OR = Σ(ad/N) ÷ Σ(bc/N), summed over both tables.');
+    s.msg = `The pool’s odds ratio is ${f2(o1)} among spa users and ${f2(o0)} among non-users, against ${f2(tx.crudeOr)} before you split them.${isU() ? '' : ` Mantel-Haenszel adjusted: ${f2(tx.mhOr)}${isFinite(adjCI().lo + adjCI().hi) ? ` (95% CI ${ci2(adjCI().lo, adjCI().hi)})` : ''}.`}${small ? ` One table rests on only ${Math.min(g1.a + g1.c, g0.a + g0.c)} cases, so its ratio can swing a lot.` : ''}`;
+  } else s.msg = isE() ? `Recheck ${[!ok1 && 'the odds ratio for spa users', !ok0 && 'the odds ratio for non-users', !mok && 'the adjusted odds ratio'].filter(Boolean).join(', ')}.` : (!ok1 || !ok0 ? 'Check the odds ratios: (a × d) ÷ (b × c) inside each table.' : 'Stratum ratios are right. Mantel-Haenszel OR = Σ(ad/N) ÷ Σ(bc/N), summed over both tables.');
   render();
 }
 function interp() {
   const s = S.strat; if (!s.interp) { toast('Pick a conclusion.'); return; }
   const tx = truthStrat(); const cat = stratCat();
-  s.done = true; S.pts.interp = s.interp === cat ? 10 : (cat === 'partial' && s.interp === 'notind') ? 4 : 0;
+  s.done = true; S.pts.interp = confOk(cat, s.interp) ? 10 : (cat === 'partial' && s.interp === 'notind') ? 4 : 0;
   const nums = `Inside the two spa groups, the pool’s odds ratios are ${f2(IC.oddsRatio(tx.strata[1]).or)} and ${f2(IC.oddsRatio(tx.strata[0]).or)}; adjusted, ${f2(tx.mhOr)}, against ${f2(tx.crudeOr)} crude.`;
   if (cat === 'notind') s.msg = (s.interp === 'notind' ? 'Right. ' : 'Not quite. ') + nums + ' Once you hold spa use steady, the pool adds little, so its crude link was mostly confounding. The spa was the source.';
+  else if (cat === 'unclear') s.msg = (confOk(cat, s.interp) ? 'Right. ' : 'Not quite. ') + nums + ` ${isU() ? 'What’s left rests on few cases' : `The adjusted interval, ${ci2(adjCI().lo, adjCI().hi)}, includes 1`}, so this data can’t show that the pool adds risk of its own, and it can’t rule out a small one. “No clear risk of its own” and “something may remain, so keep checking” are both fair readings. The spa was the source.`;
   else s.msg = (s.interp === 'partial' ? 'Right. ' : 'Not quite. ') + nums + ' Adjusting shrinks the pool’s link but doesn’t erase it. Mist from a spa can drift over a pool in the same room, or it may come from who ended up in your sample. Say so rather than clearing the pool or blaming it.';
   advance(at(2, 14, 0)); render();
 }
@@ -936,22 +942,19 @@ function envRead(none) {
   if (none) { S.env.done = true; S.pts.envRead = 0; S.env.msg = 'Results added. Without a spa sample, the lab can’t back up or rule out the epidemiology yet.'; render(); return; }
   const r = S.env.read; if (!r) { toast('Pick what the results tell you.'); return; }
   S.env.done = true; S.pts.envRead = r === 'consistent' ? 10 : r === 'proof' ? 3 : r === 'showers' ? 2 : 0;
-  S.env.msg = r === 'consistent' ? 'Right. The spa result fits the epidemiology, and the showerhead finding needs follow-up without becoming a second cause.' : r === 'proof' ? 'Close, but PCR finds DNA, not a matching strain. Culture and sequencing are what tie the spa to the patients.' : r === 'showers' ? 'Low-level Legionella in one showerhead isn’t unusual in building water. The case-control data point to the spa, not to rooms; follow it up without naming it a cause.' : 'Preliminary results still count. A strong spa signal that fits the epidemiology is useful now, as long as you call it preliminary.';
+  S.env.msg = r === 'consistent' ? 'Right. The spa result fits the epidemiology. Low-level Legionella in one showerhead isn’t unusual in building water: follow it up, but nobody was asked about showers, so your data can’t speak to it either way. Culture and sequencing will show whether the spa strain matches the patients.' : r === 'proof' ? 'Close, but PCR finds DNA, not a matching strain. Culture and sequencing are what tie the spa to the patients.' : r === 'showers' ? 'Low-level Legionella in one showerhead isn’t unusual in building water, and your questionnaire didn’t ask about showers. Your data point to the spa; follow the showerhead up without naming it a cause.' : 'Preliminary results still count. A strong spa signal that fits the epidemiology is useful now, as long as you call it preliminary.';
   render();
 }
 function sendBrief() {
   const r = S.brief.recs; const good = ['spa', 'notify', 'clinicians', 'wmp'], bad = ['pool', 'hotel', 'abx', 'boil'];
   if (!Object.values(r).some(Boolean)) { toast('Pick at least one recommendation.'); return; }
-  if ((S.brief.bottom || '').trim().length < 20) { toast('Write your bottom line for the hotel first.'); return; }
-  if (isE() && (S.brief.limits || '').trim().length < 60) { toast('Write your limitations section first, a few sentences.'); return; }
+  if ((S.brief.bottom || '').trim().length < 20 || !IC.Written.enough(S.brief.bottom, 5)) { toast('Write your bottom line for the hotel first, in a full sentence.'); return; }
+  if (isE() && ((S.brief.limits || '').trim().length < 60 || !IC.Written.enough(S.brief.limits, 12))) { toast('Write your limitations section first, a few sentences.'); return; }
   if (S.level === 'mha' && !Object.values(S.brief.budget || {}).some(Boolean)) { toast('Fill in the budget request first.'); return; }
   if (S.level === 'mha') S.pts.budget = budgetScore();
-  if (isE()) S.pts.lim = limScore(S.brief.limits).n * 5;
   S.pts.recs = Math.max(0, Math.min(6, good.filter(k => r[k]).length * 1.5 - bad.filter(k => r[k]).length * 2));
-  const bl = S.brief.bottom.toLowerCase();
-  S.pts.bottom = (/spa|hot ?tub|whirlpool|jacuzzi/.test(bl) ? 1 : 0) + (/clos|shut|drain|disinfect|clean/.test(bl) ? 1 : 0);
   advance(at(3, 10, 30)); S.brief.sentAt = now(); S.pts.late = S.brief.sentAt > DUE ? -4 : 0;
-  S.brief.sent = true; S.app = 'mail'; S.mailOpen = 'm8'; S.mailView = 'read'; toast('Briefing sent. The health officer replied.'); render();
+  S.clock += 10; S.brief.sent = true; S.app = 'mail'; S.mailOpen = 'm8'; S.mailView = 'read'; toast('Briefing sent. The health officer replied.'); render();
 }
 function sendPush() {
   if (!S.brief.push) { toast('Pick a reply.'); return; }
@@ -974,8 +977,8 @@ document.addEventListener('click', e => {
   if (a === 'level') { const who = IC.Who.take(); if (!who) { toast('Type your name or student ID first.'); const i = $('ic-who'); if (i) i.focus(); return; } { const prev = IC.Who.saved(KEY, who); if (prev && prev.v === S.v && prev.level === el.dataset.v && !prev.scored && prev.seed) { S = prev; build(); render(); toast('Welcome back. Picking up your saved run.'); return; } } S.student = who; if (el.disabled || (IC.Link.level && el.dataset.v !== IC.Link.level) || IC.Link.triesLeft((attempts()[el.dataset.v] || []).length) <= 0) return; S.level = el.dataset.v; S.startedAt = new Date().toISOString(); S.app = 'mail'; render(); return; }
   if (a === 'trap') return sendTrap(id);
   if (a === 'callstart') { S.call.step = 1; render(); return; }
-  if (a === 'callq') { S.call.open = el.dataset.v === 'open'; S.pts.open = S.call.open ? 3 : 0; S.call.step = 2; syncData(); render(); return; }
-  if (a === 'callg') { S.call.others = el.dataset.v === 'yes'; S.pts.others = S.call.others ? 3 : 0; S.call.step = 3; S.outAdded = S.call.others; advance(at(1, 16, 30)); toast('Calls done. The field team is phoning controls tonight.'); render(); return; }
+  if (a === 'callq') { S.call.open = el.dataset.v === 'open'; S.pts.open = S.call.open ? 4 : 0; S.call.step = 2; syncData(); render(); return; }
+  if (a === 'callg') { S.call.others = el.dataset.v === 'yes'; S.pts.others = S.call.others ? 4 : 0; S.call.step = 3; S.outAdded = S.call.others; advance(at(1, 16, 30)); toast('Calls done. The field team is phoning controls tonight.'); render(); return; }
   if (a === 'binw') { S.curve.bin = +el.dataset.w; render(); return; }
   if (a === 'readcurve') return readCurve();
   if (a === 'labseen') { S.labSeen = true; render(); return; }

@@ -29,4 +29,11 @@ The start screen of each case offers it; `?back=<case>` sends the student back t
 ## Results files
 One CSV layout for all cases (`src/shared/export.js`, COLUMNS). Columns are append-only.
 v4 (Nov 27) added minutes per app, active minutes, the link level, the dataset mode and three exit-survey answers.
+v5 (Dec 27) added “Bottom line: read this one first” and stopped scoring writing. Limitations (of 20) is blank until an instructor marks it.
+
+## What students write
+The game does not score the bottom line, the limitations section or the defense of the call. The review shows each one next to a
+model answer and a short checklist (`src/shared/written.js`), and the instructor marks the words from the results file.
+A word check flags a bottom line that reads like unsafe advice or names the wrong source. It never changes a score.
+
 The instructor page (`/instructor/`) loads these files in the browser; nothing is uploaded.

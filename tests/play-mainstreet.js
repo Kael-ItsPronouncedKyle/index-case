@@ -9,7 +9,7 @@ function play(level, opts = {}) {
   const good = (opts.profile || 'good') === 'good';
   const g = open('mainstreet', opts.query || '', opts); const log = []; const pick = Object.assign({}, good ? BEST : WORST, opts.pick || {}); const S = () => g.S();
   const f2 = x => isFinite(x) ? x.toFixed(2) : 'NA';
-  const fill = (bind, v) => { const el = g.q(`[data-bind="${bind}"]`); if (el) g.type(el, v); };
+  const fill = (bind, v) => { const el = g.q(`[data-bind="${bind}"]`); if (el) g.type(el, opts.text && opts.text[bind] || v); };
   if (g.q('#ic-who')) g.type('#ic-who', opts.who || 'Test Student');
   g.act('level', { v: level });
   ['m1', 'm2', 'm3'].forEach(id => { if (g.has('mail', { id })) g.act('mail', { id }); });
@@ -23,9 +23,9 @@ function play(level, opts = {}) {
   if (def.excl) g.check('[data-defflag="exclOther"]');
   g.act('lockdef'); assert(S().defApplied, 'definition locked');
   answerTraps(g, pick, log);
-  g.act('open', { id: 'phone' }); g.act('callstart'); g.act('callq', { v: good ? 'open' : 'lead' });
+  g.act('open', { id: 'phone' }); g.act('callstart'); const askText = g.q('.asks').textContent; g.act('callq', { v: good ? 'open' : 'lead' });
   if (g.has('callg', { v: 'yes' })) g.act('callg', { v: good ? 'yes' : 'no' });
-  if (!good) { g.act('open', { id: 'phone' }); g.act('lestart'); g.check('input[name="lesay"][value="accuse"]'); g.act('lecall'); }
+  if (!good || opts.earlyCall) { g.act('open', { id: 'phone' }); g.act('lestart'); g.check(`input[name="lesay"][value="${good ? 'facts' : 'accuse'}"]`); g.act('lecall'); }
   answerTraps(g, pick, log);
   g.act('open', { id: 'lab' });
   (good ? ['suppliers', 'workers', 'foods'] : ['water', 'temps']).forEach(k => { const b = g.q(`[data-site="${k}"]`); if (b) g.check(b); });
@@ -78,12 +78,12 @@ function play(level, opts = {}) {
   if (level === 'mha') (good ? ['wgs', 'trace', 'inspect', 'notice', 'liaison'] : ['security', 'closure', 'stool']).forEach(k => g.check(`[data-bud="${k}"]`));
   if (g.q('input[name="verdict"]')) g.check(`input[name="verdict"][value="${good ? 'possible' : 'handlers'}"]`);
   fill('brief.defense', good ? 'One strain turned up at ten unrelated restaurants with no shared supplier, the workers got sick on the same day as their customers or later, and there were two separate waves days apart. We can’t rule out deliberate contamination; matching food samples to a supplier would change my mind.' : 'Probably the food workers again, like the first time. They handled the salad bars at the restaurants.');
-  fill('brief.bottom', good ? 'Keep the salad bars closed and throw out what was on them; anyone with diarrhea and fever should see a doctor.' : 'Restaurants should be careful.');
+  fill('brief.bottom', good ? 'Keep the salad bars closed and throw out what was on them; anyone with diarrhea and fever should see a doctor.' : 'Restaurants should be careful this week.');
   if (level === 'epi') fill('brief.limits', good ? 'Controls came from people who ate out in town, and recall of what people ate a week earlier is weak, which could bias the odds ratio toward 1. Few cases at some restaurants make the estimates unstable, and the second wave may be undercounted.' : 'People forget what they ate at a restaurant a week later, so some answers are guesses.');
   g.act('sendbrief'); assert(S().brief.sent, 'briefing sent: ' + (g.q('#toast') || {}).textContent);
   g.act('mail', { id: 'm8' }); g.check(`input[name="push"][value="${good ? 'a' : 'c'}"]`); g.act('push');
   answerTraps(g, pick, log);
   g.act('mail', { id: 'm9' }); g.act('open', { id: 'debrief' });
-  return { g, score: S().result ? S().result.score : null, log, S: S() };
+  return { g, score: S().result ? S().result.score : null, log, askText, S: S() };
 }
 module.exports = { play };

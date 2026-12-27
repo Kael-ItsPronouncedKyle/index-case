@@ -141,19 +141,26 @@ details > summary { cursor: pointer; font-weight: 600; }
     <section class="panel" aria-labelledby="h-scores" id="scores-panel" hidden>
       <h2 id="h-scores">3. Scores</h2>
       <p class="small muted" id="scores-sum"></p>
-      <div class="tablewrap"><table id="scores"><caption class="sr-only">One row per student and case. The score shown is the run picked by the rule above, after any changes you made to written answers.</caption></table></div>
+      <div class="tablewrap"><table id="scores"><caption class="sr-only">One row per student and case. The score shown is the run picked by the rule above, after any marks you gave for written answers.</caption></table></div>
       <details><summary>What the flags mean</summary><ul class="small" style="margin:8px 0 0;padding-left:20px;display:grid;gap:4px">
         <li><b>Score doesn’t add up</b>: the score in the file doesn’t match its own part scores. The file may have been edited. Ask for a new download, or replay the case with the student.</li>
         <li><b>Other level</b>: the run is at a different level from the one you assigned.</li>
         <li><b>Capped at 69</b>: the student agreed to share people’s names, a confidentiality breach.</li>
         <li><b>Shared dataset</b>: the run used the standard or a link-shared dataset instead of the student’s own.</li>
+        <li><b>Read the bottom line</b>: the word check thinks this student’s advice to the public may be unsafe or name the wrong source. See part 4.</li>
         <li><b>Older file</b>: saved before some columns existed. Scores still work; some details are blank.</li>
       </ul></details>
     </section>
 
     <section class="panel" aria-labelledby="h-written" id="written-panel" hidden>
       <h2 id="h-written">4. Check written answers</h2>
-      <p class="small muted">The game marks written answers by looking for the points they should cover, so a correct answer worded in an unexpected way can lose points. Read each answer below and change the part score if you disagree. The total updates and your changes are kept in this browser.</p>
+      <p class="small muted">The game doesn’t score writing, because it can’t tell a good answer from a wrong one that uses the right words. Read each answer below and decide what it earns. If you want it to count, change the part score or, for the limitations section, type a score out of 20 to add it as its own part. The total updates, and your changes are kept in this browser. Files saved before December 27, 2026 do include points for key words.</p>
+      <details><summary>What to look for</summary><ul class="small" style="margin:8px 0 0;padding-left:20px;display:grid;gap:4px">
+        <li><b>Bottom line</b>: says what to do now, in words the public would use; names the likely source without overclaiming; tells sick people what to do; gives no advice that could make someone sick.</li>
+        <li><b>Limitations</b>: names a bias from who is missing and one from how people remember; says which way each pushes the result; says whether it’s enough to change the conclusion.</li>
+        <li><b>Defense of the call</b>: names the evidence; says why the natural explanations don’t fit; says what the data can’t show; says what would change their mind.</li>
+      </ul></details>
+      <p class="small muted"><b>Read this one first</b> marks a bottom line that reads like it could send people to the wrong food or place, or tell them something unsafe. It’s a word check, so it can be wrong in both directions, and it never changes a score.</p>
       <div id="written" style="display:grid;gap:12px"></div>
     </section>
 
@@ -239,6 +246,8 @@ const WRITTEN = [
   ['What the student told law enforcement', 'Recognizing a deliberate event (of 20)', 'What they told law enforcement'],
   ['Other notes to the health officer', null, 'Other notes to the health officer']
 ];
+const FLAG_COL = 'Bottom line: read this one first';
+const gameScoredWriting = r => !/v([5-9]|\d\d)\b/.test(r['Export format'] || '');
 let RUNS = store.get('icx-instructor-runs', []);
 const overrides = store.get('icx-instructor-overrides', {});
 function key(r) { return [r['Student name or ID'], r['Case ID'], r['Level code'], r['Dataset'], r['Finished (UTC)'], r['Score (of 100)']].join('|'); }
@@ -267,9 +276,10 @@ $('clear').addEventListener('click', () => { RUNS = []; store.set('icx-instructo
 
 /* ---------- scoring ---------- */
 const num = v => { const x = parseFloat(v); return isFinite(x) ? x : null; };
-function parts(r) { return G.filter(g => r[g] !== undefined && r[g] !== '').map(g => [g, num(r[g])]); }
+// a part the game left blank (Limitations) counts only once the instructor gives it a mark
+function parts(r, ov) { return G.filter(g => (r[g] !== undefined && r[g] !== '') || (ov && ov[g] != null)).map(g => [g, num(r[g])]); }
 function recompute(r, ov) {
-  const p = parts(r); if (!p.length) return null;
+  const p = parts(r, ov); if (!p.length) return null;
   const sum = p.reduce((a, [g, v]) => a + (ov && ov[g] != null ? ov[g] : v || 0), 0);
   let t = Math.round(sum / (p.length * 20) * 100);
   if (r['Capped at 69 for a confidentiality breach'] === 'yes') t = Math.min(t, 69);
@@ -287,7 +297,8 @@ function flags(r) {
   const want = $('f-level').value; if (want && r['Level code'] && r['Level code'] !== want) f.push(['bad', 'Other level']);
   if (r['Capped at 69 for a confidentiality breach'] === 'yes') f.push(['', 'Capped at 69']);
   if (r['Dataset'] && /-2026$|-link-/.test(r['Dataset'])) f.push(['', 'Shared dataset']);
-  if (!('Export format' in r) || !/v4/.test(r['Export format'] || '')) f.push(['', 'Older file']);
+  if (!('Export format' in r) || !/v[45]\b/.test(r['Export format'] || '')) f.push(['', 'Older file']);
+  if ((r[FLAG_COL] || '').trim()) f.push(['', 'Read the bottom line']);
   if (overrides[key(r)] && Object.keys(overrides[key(r)]).length) f.push(['', 'Written answer re-marked']);
   return f;
 }
@@ -318,13 +329,14 @@ function draw() {
       return `<tr><th scope="row">${esc(g.student)}</th><td>${esc(g.caseTitle)}</td><td>${esc(r['Level'] || LEVELS[r['Level code']] || '')}</td><td class="n"><b>${s == null ? '' : s}</b></td><td class="n">${g.runs.length}</td><td class="n">${esc(r['Active minutes (gaps over 10 minutes count as 10)'] || r['Minutes played'] || '')}</td><td>${fl.map(([c, t]) => `<span class="flag ${c}">${esc(t)}</span>`).join('') || '<span class="muted small">none</span>'}</td></tr>`; }).join('') + '</tbody>';
   // written answers
   const items = [];
-  gs.forEach(g => { const r = g.pick; WRITTEN.forEach(([col, grp, label]) => { const t = (r[col] || '').trim(); if (t) items.push({ g, r, col, grp, label, t }); }); });
+  gs.forEach(g => { const r = g.pick; WRITTEN.forEach(([col, grp, label]) => { const t = (r[col] || '').trim(); if (t) items.push({ g, r, col, grp, label, t, warn: /^Bottom line/.test(col) ? (r[FLAG_COL] || '').trim() : '' }); }); });
+  items.sort((a, b) => (b.warn ? 1 : 0) - (a.warn ? 1 : 0));
   $('written').innerHTML = items.length ? items.map((it, i) => {
     const k = key(it.r); const ov = (overrides[k] || {})[it.grp]; const auto = num(it.r[it.grp]);
-    return `<div class="answer"><div class="meta"><b style="color:var(--fg)">${esc(it.g.student)}</b><span>${esc(it.g.caseTitle)}</span><span>${esc(it.r['Level'] || '')}</span><span>${esc(it.label)}</span></div><blockquote>${esc(it.t)}</blockquote>
-      ${it.grp ? `<div class="row" style="align-items:center"><label class="f" style="flex-direction:row;align-items:center;gap:8px;font-weight:500">${esc(it.grp.replace(' (of 20)', ''))}: <input type="number" min="0" max="20" step="1" data-ov="${i}" value="${ov != null ? ov : auto != null ? auto : ''}" aria-label="${esc(it.grp)} for ${esc(it.g.student)}"> of 20</label><span class="small muted">The game gave ${auto != null ? auto : 'nothing'}. This part also covers other steps, so change it only by what the writing earns.</span>${ov != null ? `<button class="btn" type="button" data-reset="${i}">Use the game’s mark</button>` : ''}</div>` : '<p class="small muted">Not scored. Shown so you can read it.</p>'}</div>`;
+    return `<div class="answer"><div class="meta"><b style="color:var(--fg)">${esc(it.g.student)}</b><span>${esc(it.g.caseTitle)}</span><span>${esc(it.r['Level'] || '')}</span><span>${esc(it.label)}</span></div><blockquote>${esc(it.t)}</blockquote>${it.warn ? `<div class="note warn"><b>Read this one first.</b> ${esc(it.warn)}</div>` : ''}
+      ${it.grp ? `<div class="row" style="align-items:center"><label class="f" style="flex-direction:row;align-items:center;gap:8px;font-weight:500">${esc(it.grp.replace(' (of 20)', ''))}: <input type="number" min="0" max="20" step="1" data-ov="${i}" value="${ov != null ? ov : auto != null ? auto : ''}" aria-label="${esc(it.grp)} for ${esc(it.g.student)}"> of 20</label><span class="small muted">${auto == null ? 'Not scored by the game. Type a mark to add this as its own part, or leave it blank.' : gameScoredWriting(it.r) ? `The game gave ${auto}, which includes points for key words. This part also covers other steps.` : `The game gave ${auto} for the other steps in this part, and nothing for the writing. Change it only by what the writing earns.`}</span>${ov != null ? `<button class="btn" type="button" data-reset="${i}">Use the game’s mark</button>` : ''}</div>` : '<p class="small muted">Not scored. Shown so you can read it.</p>'}</div>`;
   }).join('') : '<p class="muted">No written answers in the runs that count.</p>';
-  $('written').onchange = e => { const i = e.target.dataset.ov; if (i == null) return; const it = items[+i]; let v = Math.round(Number(e.target.value)); if (!isFinite(v)) return; v = Math.max(0, Math.min(20, v)); const k = key(it.r); overrides[k] = overrides[k] || {}; if (v === num(it.r[it.grp])) delete overrides[k][it.grp]; else overrides[k][it.grp] = v; store.set('icx-instructor-overrides', overrides); draw(); };
+  $('written').onchange = e => { const i = e.target.dataset.ov; if (i == null) return; const it = items[+i]; const k = key(it.r); overrides[k] = overrides[k] || {}; if (String(e.target.value).trim() === '') { delete overrides[k][it.grp]; store.set('icx-instructor-overrides', overrides); draw(); return; } let v = Math.round(Number(e.target.value)); if (!isFinite(v)) return; v = Math.max(0, Math.min(20, v)); if (v === num(it.r[it.grp])) delete overrides[k][it.grp]; else overrides[k][it.grp] = v; store.set('icx-instructor-overrides', overrides); draw(); };
   $('written').onclick = e => { const i = e.target.dataset.reset; if (i == null) return; const it = items[+i]; const k = key(it.r); if (overrides[k]) delete overrides[k][it.grp]; store.set('icx-instructor-overrides', overrides); draw(); };
   drawPilot(gs);
 }

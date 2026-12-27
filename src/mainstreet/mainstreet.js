@@ -51,13 +51,14 @@ if (window.claude && window.claude.hot && window.claude.hot.snapshot) { try { wi
 let D;
 function build() {
   D = IC.buildMainStreet(S.seed);
-  D.reports.forEach(p => { p.bar0 = p.bar; p.isCase = 0; });
+  D.reports.forEach(p => { p.water0 = p.water; p.isCase = 0; });
   const local = D.reports.filter(p => p.target && !p.traveler);
   D.callee = local.filter(p => p.bar && p.lettuce && p.wave === 2 && p.sym.fever).sort((a, b) => a.onsetT - b.onsetT)[0] || local.filter(p => p.bar).sort((a, b) => a.onsetT - b.onsetT)[0];
   const r = IC.prng(IC.hashSeed(S.seed + '-m'));
   const pick = (arr, n) => { const a = arr.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a.slice(0, n); };
-  // recall bias: if the interview leads, two cases who never went to the salad bar later "remember" it
-  D.biasIds = new Set(pick(local.filter(p => !p.bar && p !== D.callee), 2).map(p => p.id));
+  // recall bias: the leading question pushes a caller's water theory, and cases who drank none later
+  // "remember" it: two from the field team's calls, plus the person on the phone if they hadn't had any
+  D.biasIds = new Set(pick(local.filter(p => !p.water && p !== D.callee), 2).concat(D.callee.water ? [] : [D.callee]).map(p => p.id));
   // one patient reported twice: by the ER and again by the clinic that saw them the next day
   const orig = local.filter(p => p.bar && p !== D.callee && p.source === 'Tamarack General ER')[0] || local.filter(p => p.bar && p !== D.callee)[0];
   D.dupOf = orig;
@@ -65,8 +66,8 @@ function build() {
   syncData();
 }
 function syncData() {
-  D.reports.forEach(p => { p.bar = (S.call.open === false && D.biasIds.has(p.id)) ? 1 : p.bar0; });
-  D.dup.bar = D.dupOf.bar;
+  D.reports.forEach(p => { p.water = (S.call.open === false && D.biasIds.has(p.id)) ? 1 : p.water0; });
+  D.dup.water = D.dupOf.water;
   const reps = D.reports.concat([D.dup]);
   if (S.defApplied) reps.forEach(p => { p.isCase = IC.isMSCase(p, S.def) ? 1 : 0; });
   else reps.forEach(p => { p.isCase = 0; });
@@ -103,7 +104,10 @@ const money = n => '$' + n.toLocaleString('en-US');
 /* ---------- truth from the engine ---------- */
 function truthExp(key) { const t = IC.twoByTwo(pop(), key); const o = IC.orWithCI(t); return { t, pc: t.a / (t.a + t.c) * 100, pk: t.b / (t.b + t.d) * 100, or: o.or, lo: o.lo, hi: o.hi, tbLo: o.tbLo, tbHi: o.tbHi }; }
 function truthStrat(by) { return IC.stratified(pop(), 'lettuce', by || 'bar'); }
-function stratCat() { return truthStrat().mhOr >= 1.25 ? 'partial' : 'notind'; }
+function adjCI() { return IC.mhORci(truthStrat().strata); }
+function stratCat() { return IC.confounding(adjCI()); }
+// When the adjusted ratio is raised but its interval includes 1, both careful readings are right.
+function confOk(cat, ans) { return cat === 'unclear' ? ans === 'notind' || ans === 'partial' : ans === cat; }
 const CURVE_START = 6, CURVE_END = 29;
 function curveFor(bin) {
   const cs = cases().filter(p => p.onsetDay != null); const n = Math.ceil((CURVE_END - CURVE_START) / bin); const bins = Array(n).fill(0);
@@ -146,36 +150,36 @@ function traps() {
         ['no', 'Reassure them that Salmonella doesn’t spread through water', 0, 0, 'Waterborne Salmonella outbreaks have happened. Ruling something out by reassurance, before any data, costs trust when it turns out to be wrong.']] },
     { id: 'list', lv: ['ug', 'mph', 'epi'], when: () => true, t: at(1, 9, 5), from: 'Restaurant owners’ association', av: '#1F5FA8', ini: 'RA', subj: 'People you can compare',
       body: ['Your team asked for diners to compare with the sick ones. We can send our loyalty-club regulars, who’ll happily take a call. Or the people who ate at the same table as the sick ones, since they had the same night out.'],
-      opts: [['regulars', 'The regulars are a good start. Send those', 0, 180, 'Loyalty-club regulars aren’t a sample of the diners the cases came from, and they may order differently. You lost three hours redrawing controls at random from receipts.'],
-        ['companions', 'Use the people at the same table. They had the same meal', 0, 60, 'Tablemates usually share the same salad bar trip. Controls who share the exposure pull the odds ratio toward 1. That’s overmatching. Redrawing them cost an hour.'],
-        ['random', 'Send the receipts and reservations. We’ll pick controls at random from people who ate at the same ten restaurants in the same weeks and didn’t get sick', 2, 0, 'Right. Controls should come from the same population the cases came from, picked without regard to what they ate.']] },
+      opts: [['regulars', 'The regulars are a good start. They’ll pick up the phone, so we’ll finish the calls sooner. Send those', 0, 180, 'Loyalty-club regulars aren’t a sample of the diners the cases came from, and they may order differently. You lost three hours redrawing controls at random from receipts.'],
+        ['companions', 'Use the people at the same table. They had the same night out, so they’re the closest comparison we’ll get', 0, 60, 'Tablemates usually order and share the same things. Controls who share the exposure pull the odds ratio toward 1. That’s overmatching. Redrawing them cost an hour.'],
+        ['random', 'Send the receipts. We’ll pick at random from diners at the same places who stayed well', 2, 0, 'Right. Controls should come from the same population the cases came from, picked without regard to what they ate.']] },
     { id: 'lab', lv: ['mph', 'epi'], when: () => true, t: at(1, 9, 40), from: 'State lab', av: '#7A2E22', ini: 'SL', subj: 'Salmonella isolates coming in',
-      body: ['Isolates are arriving from the Harlow Bend clinics. Serotyping takes about a day. Do you want anything beyond that?'],
-      opts: [['serotype', 'Serotype is enough. We know it’s Salmonella', 1, 0, 'Serotype tells you the kind of Salmonella, not whether ten restaurants share one strain. Sequencing results came back after your briefing.'],
-        ['wgs', 'Sequence every isolate, from every restaurant and any food samples, and upload them to PulseNet', 2, 0, 'Right. Whole-genome sequencing shows whether patients at different restaurants share one strain, and PulseNet shows whether anyone else in the country has it.'],
+      body: ['Isolates are arriving from the Harlow Bend clinics. Serotypes will post this afternoon. We also started sequencing isolates from the first burst last week, so the machine is set up and new ones could be done by tomorrow. Do you want anything beyond the serotype?'],
+      opts: [['serotype', 'Serotype is enough. We already know it’s Salmonella, and sequencing would tie up your lab', 1, 0, 'Serotype tells you the kind of Salmonella, not whether ten restaurants share one strain. Without your request the rest waited in line, and results came back after your briefing.'],
+        ['wgs', 'Sequence them all, food samples too, and upload them to PulseNet', 2, 0, 'Right. Whole-genome sequencing shows whether patients at different restaurants share one strain, and PulseNet shows whether anyone else in the country has it.'],
         ['stool', 'Culture stool from everyone who ate at the ten restaurants, sick or not', 0, 120, 'Testing thousands of well diners takes weeks and doesn’t tell you who had the outbreak strain. It cost two hours to take the request back.']] },
-    { id: 'reporter', lv: ['ug', 'mph', 'epi'], when: () => S.defApplied, t: at(1, 14, 10), from: 'Harlow Bend Courier', av: '#4B5563', ini: 'HC', subj: 'Is someone poisoning the salad bars?', w: 2,
-      body: [isU() ? 'People online are saying someone is poisoning the salad bars on purpose. Is that true? We print at 5.' : 'Social media is full of people saying someone is poisoning the salad bars on purpose. Can you confirm you’re looking at that? We print at 5.'],
-      opts: [['confirm', 'Say the department is looking into whether it was deliberate', 0, 0, 'You put a guess on the front page. If it’s natural, you scared a town for nothing; if it isn’t, you told whoever did it what you know before law enforcement had a chance to look.'],
-        ['nocomment', 'Tell them the department can’t comment on an open investigation', 1, 0, 'Safe for you, but people deciding where to eat tonight hear nothing useful. Silence feeds the rumors too.'],
-        ['holding', 'Offer a holding statement: we’re investigating Salmonella among people who ate at several local restaurants; salad bars are being closed as a precaution; anyone with diarrhea and fever should see a doctor; update Thursday', 2, 0, 'A short holding statement (what you know, what people should do, when you’ll say more) keeps trust without saying more than the evidence shows, tells sick people what to do, and doesn’t speculate about causes.']] },
+    { id: 'reporter', lv: ['ug', 'mph', 'epi'], when: () => S.defApplied, t: at(1, 14, 10), from: 'Harlow Bend Courier', av: '#4B5563', ini: 'HC', subj: 'Is someone poisoning people?', w: 2,
+      body: [isU() ? 'People online are saying someone is poisoning the food in town on purpose. Is that true? We print at 5.' : 'Social media is full of people saying someone is poisoning the food in town on purpose. Can you confirm you’re looking at that? We print at 5.'],
+      opts: [['confirm', 'Say the department is looking into whether it was deliberate, since the question is already out there', 0, 0, 'You put a guess on the front page. If it’s natural, you scared a town for nothing; if it isn’t, you told whoever did it what you know before law enforcement had a chance to look.'],
+        ['nocomment', 'Tell them the department can’t comment on an open investigation, and ask them to hold the story', 1, 0, 'Safe for you, but people deciding where to eat tonight hear nothing useful. Silence feeds the rumors too.'],
+        ['holding', 'Offer our own: we’re investigating; diners with diarrhea and fever should see a doctor; update Thursday', 2, 0, 'A short holding statement (what you know, what people should do, when you’ll say more) keeps trust without saying more than the evidence shows, tells sick people what to do, and doesn’t speculate about causes.']] },
     { id: 'dup', lv: ['mph', 'epi'], when: () => S.call.step >= 3, t: at(1, 16, 45), from: 'Valley Clinic', av: '#3F7A6E', ini: 'VC', subj: 'Another Salmonella case',
       body: [`New case for you: ${D.dup.first} ${D.dup.last}, ${D.dup.age}, diarrhea${D.dup.sym.fever ? ' and fever' : ''}. Ate at ${restName(D.dup.rest)} on ${dl(D.dup.mealDay)}. We saw them this morning.`],
-      opts: [['add', 'Add the patient to the line list as a new case', 0, 0, `${D.dup.first} ${D.dup.last} was already on your list as #${D.dupOf.id}, reported by the ER the day before. Counting the same salad bar diner twice inflated your case count and the salad bar’s odds ratio.`],
-        ['match', 'Check name, age, restaurant, meal date and onset against the line list before adding a row', 2, 0, `Right. It matched #${D.dupOf.id}, the same patient seen at the ER and then at the clinic. Matching before you add a row keeps counts honest.`]] },
+      opts: [['add', 'Add the patient to the line list as a new case now, so the count is current for the health officer', 0, 0, `${D.dup.first} ${D.dup.last} was already on your list as #${D.dupOf.id}, reported by the ER the day before. Counting the same salad bar diner twice inflated your case count and the salad bar’s odds ratio.`],
+        ['match', 'Check name, age, restaurant and dates against the list first', 2, 0, `Right. It matched #${D.dupOf.id}, the same patient seen at the ER and then at the clinic. Matching before you add a row keeps counts honest.`]] },
     { id: 'privacy', lv: ['mph', 'epi'], when: () => S.call.step >= 3, t: at(2, 7, 50), from: 'Owner, Ridgeline Grill', av: '#1F5FA8', ini: 'RG', subj: 'Who says they got sick at my place?', w: 2, critical: 'share',
       body: ['My insurance company wants the names of the customers who say they got sick at the Ridgeline, so they can check the claims. Can you send me your list?'],
-      opts: [['share', 'Send the names. They did eat there', 0, 0, 'Names and diagnoses are confidential health information. Sharing them breaks that, and people stop being honest with you. In a real health department this is a reportable breach.'],
-        ['notice', 'No, but I’ll send what your staff should watch for and what you need to do before the salad bar reopens', 2, 0, 'Share the protective information, never the people.']] },
-    { id: 'wait', lv: ['mph', 'epi'], when: () => S.curve.readDone, t: at(2, 9, 15), from: 'Restaurant owners’ association', av: '#1F5FA8', ini: 'RA', subj: 'Keep the salad bars open?', w: 2,
-      body: ['Can the salad bars stay open until the lab says which ingredient it was? Closing them at ten places will hurt every one of us, and people will think the whole town is unsafe.'],
-      opts: [['wait', 'Keep them open until the lab names an ingredient', 0, 0, 'The curve showed the exposure had already happened twice. Every day the bars stayed open was another chance for a third wave, and the lab may never name one ingredient.'],
-        ['close', 'Close the salad bars at all ten restaurants now and throw out what’s on them; they reopen after cleaning and inspection', 2, 0, 'Right. Closing the salad bars is cheap and reversible, and the restaurants can keep serving everything else. You don’t need lab proof to stop an exposure.'],
-        ['all', 'Close every restaurant in town until results come back', 0, 0, 'Out of proportion. The data point at the salad bars, not the kitchens, and shutting a small town’s restaurants costs owners and workers a great deal without protecting anyone the salad bar closure doesn’t.']] },
+      opts: [['share', 'Send the names, as long as the insurance company agrees to keep them confidential', 0, 0, 'Names and diagnoses are confidential health information. Sharing them breaks that, and people stop being honest with you. In a real health department this is a serious breach.'],
+        ['notice', 'No, but I’ll send what your staff should watch for and report', 2, 0, 'Share the protective information, never the people.']] },
+    { id: 'wait', lv: ['mph', 'epi'], when: () => S.tab.read, t: at(2, 11, 0), from: 'Restaurant owners’ association', av: '#1F5FA8', ini: 'RA', subj: 'Keep the salad bars open?', w: 2,
+      body: ['We hear your table points at the salad bars. Can they stay open until the lab says which ingredient it was? Closing them at ten places will hurt every one of us, and people will think the whole town is unsafe.'],
+      opts: [['wait', 'Yes, keep them open until the lab names an ingredient, so nobody loses business over a guess', 0, 0, 'The curve showed the exposure had already happened twice. Every day the bars stayed open was another chance for a third wave, and the lab may never name one ingredient.'],
+        ['close', 'Close them at all ten places now. We’ll sample what’s out, then it gets thrown away', 2, 0, 'Right. Sampling before the food is thrown away keeps the evidence. Closing the salad bars is cheap and reversible, and the restaurants can keep serving everything else. You don’t need lab proof to stop an exposure.'],
+        ['all', 'Close every restaurant in town until results come back, since we can’t be sure any kitchen is safe', 0, 0, 'Out of proportion. The data point at the salad bars, not the kitchens, and shutting a small town’s restaurants costs owners and workers a great deal without protecting anyone the salad bar closure doesn’t.']] },
     { id: 'colleague', lv: ['mph', 'epi'], when: () => S.tab.read, t: at(2, 11, 20), from: isE() ? 'Supervisor' : 'Coworker who worked the first wave', av: isE() ? '#6B5BA8' : '#0E6E80', ini: isE() ? 'SV' : 'CW', subj: 'Food handlers, same as last time',
       body: [`Saw your table.${lt ? ` Lettuce at ${f2(lt.or)} looks bad too.` : ''} In the first wave every restaurant I visited had a sick cook or server. It’s food handlers again. Let’s write it up as hand-washing and sick-leave problems and close it out.`],
-      opts: [['agree', 'Agreed. Write it up as a food-handler problem', 0, 0, 'Sick workers are common in a big Salmonella outbreak because workers eat from the bar too. What matters is when they got sick compared with their customers, and whether anything links ten separate kitchens.'],
-        ['check', 'Not yet. I want to see when the workers got sick compared with their customers, and whether anything links the ten restaurants', 2, 0, 'Right. A food-handler explanation has to account for timing and for ten unrelated restaurants. Check it before you sign it.']] }
+      opts: [['agree', 'Agreed. Write it up as a food-handler problem, with hand-washing training and sick leave as the fix', 0, 0, 'Sick workers are common in a big Salmonella outbreak because workers eat from the bar too. What matters is when they got sick compared with their customers, and whether anything links ten separate kitchens.'],
+        ['check', 'Not yet. When did the workers get sick, and what links the ten places?', 2, 0, 'Right. A food-handler explanation has to account for timing and for ten unrelated restaurants. Check it before you sign it.']] }
   ].filter(t => t.lv.includes(S.level === 'mha' ? 'mph' : S.level));
 }
 function seenTraps() { return traps().filter(t => t.when() && t.t <= now()); }
@@ -211,16 +215,15 @@ function rubricGroups(lv) {
     ['Measures of association', 'your hand-checked odds ratio, the source you pick and what an odds ratio can tell you' + (lv === 'ug' ? '' : ', plus which confidence intervals exclude 1')],
     ['Confounding', 'your stratified tables and what you conclude from them' + (lv === 'ug' ? '' : ', including the Mantel-Haenszel ratio')],
     ['Lab and environment', 'the field checks you order and how you read the lab results'],
-    ['Interviewing and communication', 'how you ask questions on the phone, the recommendations and bottom line in your briefing, your reply to pushback, and getting it in by the deadline'],
+    ['Interviewing and communication', 'how you ask questions on the phone, the recommendations in your briefing, your reply to pushback, and getting it in by the deadline'],
     ['Field judgment', 'how you handle the mail and calls that come in along the way'],
-    ['Your call on the cause', 'what you conclude about how this happened, who you tell and when, and the reasons you write down']
+    ['Your call on the cause', 'what you conclude about how this happened, and who you tell and what you say']
   ];
   if (lv === 'mha') g.push(['Resources', 'your budget request']);
-  if (lv === 'epi') g.push(['Limitations', 'the limitations section you write']);
   return g;
 }
 const RUBRIC_BREACH = 'Agreeing to share the names of sick customers with people who have no need for them is a confidentiality breach.';
-const WRITTEN_NOTE = 'The game marks what you write by the points it covers. Your instructor can look at your words and change that mark.' + (IC.Link.level ? '' : ' The list shows the MPH level. Undergraduate skips the confidence intervals and the adjusted ratio, MHA adds a budget part, and the Epidemiology major level adds a written limitations part' + '' + '.');
+const WRITTEN_NOTE = IC.Written.NOTE + (IC.Link.level ? '' : ' The list shows the MPH level. Undergraduate skips the confidence intervals and the adjusted ratio, MHA adds a budget part, and the Epidemiology major level adds a limitations section for your instructor to read.');
 function viewStart() {
   const lv = [['ug', 'Undergraduate', 'Clean data, fewer traps, feedback after each step, formula cards.'],
     ['mph', 'MPH', 'All the traps, a duplicate report, odds ratios with confidence intervals and Mantel-Haenszel. The full review comes at the end.'],
@@ -261,39 +264,40 @@ function mails() {
   list.push({ id: 'mc', from: 'Field team', av: '#2E7D4F', ini: 'FT', t: CTRL_T, subj: 'Control interviews done',
     body: [`We reached ${D.controls.length} people who ate at the same ten restaurants in the same weeks and didn’t get sick, picked at random from receipts and reservations, and asked them the same questions as the cases. They’re in your line list now.`] });
   if (S.env.sent) list.push({ id: 'me', from: 'Environmental health', av: '#2E7D4F', ini: 'EH', t: S.env.sentAt + ENV_LAG, subj: 'Field check results: all ten restaurants', body: ['Results from the field checks are in the lab portal, restaurant by restaurant.'], act: ['lab', 'Open the lab portal'] });
-  if (S.le.called) list.push({ id: 'mle', from: S.le.rating === 'early' ? 'Sheriff’s office' : 'FBI field office, WMD coordinator', av: '#374151', ini: S.le.rating === 'early' ? 'SO' : 'FB', t: S.le.at + 30, subj: 'RE: your call about Harlow Bend', body: leBody() });
-  if (S.le.early) list.push({ id: 'mp', from: 'Harlow Bend Courier', av: '#4B5563', ini: 'HC', t: S.le.at + 120, subj: 'Deputies at the restaurants?',
-    body: ['Readers are sending us photos of sheriff’s deputies at two restaurants on Main Street, and people are saying the FBI is involved. Several places say tonight’s reservations have been canceled. Can you tell us what’s going on?', '(A deputy asked owners some questions after your call. Nobody had the evidence yet to explain why.)'] });
+  leCalls().forEach((c, i) => list.push({ id: i ? 'mle' + (i + 1) : 'mle', from: c.rating === 'early' ? 'Sheriff’s office' : 'FBI field office, WMD coordinator', av: '#374151', ini: c.rating === 'early' ? 'SO' : 'FB', t: c.at + 30, subj: i ? 'RE: your follow-up on Harlow Bend' : 'RE: your call about Harlow Bend', body: leBody(c) }));
+  if (S.le.early) list.push({ id: 'mp', from: 'Harlow Bend Courier', av: '#4B5563', ini: 'HC', t: (S.le.rumorAt || S.le.at) + 120, subj: 'Poisoned on purpose?',
+    body: ['Readers tell us the health department called the sheriff and said someone poisoned the food. Several places say tonight’s reservations have been canceled. Is it true? Who did it?', '(Your words on the call got around. Nothing in your data shows who, or why.)'] });
   if (S.tab.read) list.push({ id: 'm7', from: 'Restaurant owners’ association', av: '#1F5FA8', ini: 'RA', t: at(2, 11, 40), subj: 'When can the salad bars reopen?',
-    body: ['Customers keep asking about the salad bars. What do we have to do before we can open them again, and is there anything else we should change? Owners need an answer by Friday.'] });
+    body: ['Word is out about the salad bars, and customers keep asking. What do we have to do before the bars can open again, and is there anything else we should change? Owners need an answer by Friday.'] });
   if (S.brief.sent) list.push({ id: 'm8', from: 'Health officer', av: '#B45309', ini: 'HO', t: S.brief.sentAt + 10, subj: 'RE: Harlow Bend briefing', push: true, body: hoBody() });
   if (S.brief.done) list.push({ id: 'm9', from: 'Supervisor', av: '#6B5BA8', ini: 'SV', t: at(4, 16, 30), subj: 'After-action review: Harlow Bend', body: ['Your review is ready.'], act: ['debrief', 'Open the after-action review'] });
   traps().filter(t => t.when()).forEach(t => list.push(Object.assign({}, t, { trap: true })));
   const nw = Math.max(now(), S.brief.done ? at(4, 16, 30) : 0, S.brief.sent ? S.brief.sentAt + 10 : 0);
   return list.filter(m => m.t <= nw).map(m => Object.assign(m, { time: fmtClock(m.t) })).sort((a, b) => b.t - a.t);
 }
-function leBody() {
-  const r = S.le.rating, say = S.le.say;
+function leCalls() { return !S.le.called ? [] : S.le.calls || [{ at: S.le.at, rating: S.le.rating, say: S.le.say }]; }
+function leBody(c) {
+  const r = c.rating, say = c.say;
   const out = [];
-  if (r === 'early') out.push('Thanks for the call. Honestly, from what you have so far, this sounds like a restaurant outbreak, and we see plenty of those. We sent a deputy to ask a couple of owners some questions. Call back if you find something that doesn’t fit.');
+  if (r === 'early') out.push('Thanks for the heads-up. We’d rather hear early than late. From what you have so far this could be an ordinary restaurant outbreak, so we’ll keep it quiet and stay in touch. Call back when you know more, above all if the lab or your field checks turn up something that doesn’t fit.');
   else if (r === 'fair') out.push('Thanks. We’ve opened a file. Send us what you find as it comes in, especially anything from the lab that ties the restaurants together.');
-  else out.push('That’s a pattern we take seriously: one strain, ten unrelated restaurants, two separate waves and nothing natural that links them. We’ll set up a joint review of the data with your department and keep it quiet while we look. Keep doing your job; we’ll do ours.');
-  if (say === 'accuse') out.push('One thing: you told us someone poisoned the salad bars. Nobody can say that yet, you included. Tell us what the data show and what doesn’t fit, and let us work out the rest.');
+  else out.push('That’s a pattern we take seriously: ten unrelated restaurants, two separate bursts and nothing natural that links them. We’ll set up a joint review of the data with your department and keep it quiet while we look. Keep doing your job; we’ll do ours.');
+  if (say === 'accuse') out.push('One thing: you told us someone poisoned the food. Nobody can say that yet, you included. Tell us what the data show and what doesn’t fit, and let us work out the rest.');
   if (say === 'handoff') out.push('And to be clear, this doesn’t become our case instead of yours. People are still getting sick. We need your department running the public health side the whole time.');
-  if (say === 'facts' && r !== 'early') out.push('Thanks for laying it out the way you did: what you know, what doesn’t fit, and what you’re still doing to protect people.');
+  if (say === 'facts') out.push('Thanks for laying it out the way you did: what you know, what doesn’t fit, and no guessing about who or why.');
   return out;
 }
 function hoBody() {
   const out = [];
   if (S.brief.sentAt > DUE) out.push('This came in after noon. I had to talk to the mayor before I saw it, with what I had.');
-  else out.push('Thanks, this is clear.');
+  else out.push('Thanks, I have your briefing.');
   if (S.level === 'mha') {
     const tot = budgetTotal(); const b = S.brief.budget || {};
     if (tot > BUDGET_CAP) out.push(`On the money: you asked for ${money(tot)} and I have ${money(BUDGET_CAP)}. I cut it down myself.`);
     else out.push(`On the money: ${money(tot)} fits the emergency line.`);
     if (S.brief.recs.bars && !b.inspect) out.push('You want the salad bars inspected before they reopen, but you didn’t fund the inspections. Who signs off?');
   }
-  if (S.le.called) out.push(S.le.early ? 'The mayor is furious that deputies were asking questions on Main Street before we had anything to show. He wants this called a food-handler problem, like the first burst, so the town calms down. Why shouldn’t I?' : 'I saw you called the FBI liaison. The mayor has heard rumors and wants this called a food-handler problem, like the first burst, so the town calms down. Why shouldn’t I?');
+  if (S.le.called) out.push(S.le.early ? 'The mayor is furious that the paper is asking about a poisoning before we had anything to show. He wants this called a food-handler problem, like the first burst, so the town calms down. Why shouldn’t I?' : 'I saw you called the FBI liaison. The mayor has heard rumors and wants this called a food-handler problem, like the first burst, so the town calms down. Why shouldn’t I?');
   else out.push('The mayor has heard rumors and wants this called a food-handler problem, like the first burst, so the town calms down. Why shouldn’t I?');
   return out;
 }
@@ -337,13 +341,13 @@ function viewMail() {
 }
 function pushbackHTML() {
   const opts = [
-    ['a', 'Because the evidence doesn’t fit a food-handler outbreak. Workers got sick alongside their customers, not before them, and none of them links ten separate kitchens. It’s one strain at ten restaurants with no shared supplier, and lettuce from the same suppliers was safe off the salad bar. We can’t call it natural. We keep the salad bars closed, say only what we know in public, and let law enforcement review it quietly.'],
-    ['b', 'Because nearly every case ate from a salad bar, so whatever it was, it was the salad bars, not the workers.'],
-    ['c', 'Fair enough. Calling it food handlers for now calms the town, and we can correct it later if we need to.']
+    ['a', 'Because workers got sick with their customers, not before, and none of them links ten kitchens. Keep the bars closed and let law enforcement review it.'],
+    ['b', 'Because nearly every case ate from a salad bar, and far fewer controls did, so whatever it was, it came from the salad bars and not from the people working there.'],
+    ['c', 'Fair enough. Calling it food handlers for now calms the town, it matches what we wrote last time, and we can correct it later if the lab says otherwise.']
   ];
   if (S.brief.done) {
     const ok = S.brief.push === 'a';
-    return `<div class="note ${ok ? 'good' : 'warn'}">${ok ? 'You answered with the evidence: worker timing, ten unrelated restaurants, one strain, no shared supplier, and what you’re doing about it. The health officer told the mayor the investigation stays open.' : 'The health officer needed the reasons a natural explanation doesn’t fit: when the workers got sick, ten unrelated restaurants, one strain and no shared supplier. Saying where people ate isn’t a reason, and calling it food handlers to calm the town puts out a conclusion you know the data don’t support.'}</div>`;
+    return `<div class="note ${ok ? 'good' : 'warn'}">${ok ? 'You answered with the evidence: when the workers got sick, and ten kitchens nobody links. The same strain everywhere and no shared supplier point the same way. The health officer told the mayor the investigation stays open.' : 'The health officer needed the reasons a natural explanation doesn’t fit: when the workers got sick, ten unrelated restaurants, one strain and no shared supplier. Saying where people ate isn’t a reason, and calling it food handlers to calm the town puts out a conclusion you know the data don’t support.'}</div>`;
   }
   return `<fieldset><legend>Your reply</legend><div style="display:grid;gap:8px">${shuffled(opts, 'push').map(([k, t]) => `<label class="opt"><input type="radio" name="push" value="${k}" data-bind="brief.push" ${S.brief.push === k ? 'checked' : ''}><span>${esc(t)}</span></label>`).join('')}</div><div class="row" style="margin-top:10px"><button class="btn primary" data-act="push">Send reply</button></div></fieldset>`;
 }
@@ -362,9 +366,9 @@ function viewForms() {
 }
 
 /* ---------- phone: one interview, plus the law enforcement liaison line ---------- */
-const LE_SAY = [['facts', 'Lay out what doesn’t fit a natural outbreak, say you can’t rule out deliberate contamination, and offer a joint review of your data while the health department keeps protecting people'],
-  ['accuse', 'Tell them someone poisoned the salad bars and they need to find out who'],
-  ['handoff', 'Ask them to take over the investigation so the health department can step back']];
+const LE_SAY = [['facts', 'Say what you know, what doesn’t fit, that you can’t rule out tampering, and offer a joint review'],
+  ['accuse', 'Tell them someone poisoned the food on purpose, and they need to find out who before it happens again'],
+  ['handoff', 'Ask them to take over the investigation, since a possible crime isn’t a health department’s job']];
 function leEvidence() {
   const ev = [];
   if (S.curve.readDone) ev.push('curve');
@@ -374,10 +378,14 @@ function leEvidence() {
   return ev;
 }
 const EV_LABEL = { curve: 'two waves on the epi curve', table: 'salad bar, not one ingredient', field: 'no shared supplier or worker', strain: 'one strain at every restaurant' };
+// a follow-up call is worth making when there's new evidence and the case is still open
+function canCallBack() { return S.le.called && !S.brief.sent && S.le.rating !== 'good' && leEvidence().some(k => !S.le.evidence.includes(k)); }
 function viewLE() {
   const le = S.le;
   let body;
-  if (le.called) {
+  if (le.called && !(le.step === 1) && canCallBack()) {
+    body = `<div class="note">You called the liaison line ${fmtClock(le.at)}. Their reply is in your mail. You have more to show them now: ${esc(list3(leEvidence().filter(k => !le.evidence.includes(k)).map(k => EV_LABEL[k])))}.</div><div class="row"><button class="btn" data-act="lestart">Call them back</button></div>`;
+  } else if (le.called && le.step !== 1) {
     body = `<div class="note">You called the liaison line ${fmtClock(le.at)}. ${le.evidence.length ? 'You had in hand: ' + esc(list3(le.evidence.map(k => EV_LABEL[k]))) + '.' : 'You had little evidence in hand yet.'} Their reply is in your mail.</div>`;
   } else if (S.brief.sent) {
     body = '<div class="note">Your briefing is sent. Anything further goes through the health officer.</div>';
@@ -405,16 +413,16 @@ function viewPhone() {
   let asks = '';
   if (S.call.step >= 2) {
     if (S.call.open) { b.push(['me', 'Walk me through that meal and the three days before it: where you ate, what you had, what you drank.']); b.push(['them', `Let me think. At ${restName(p.rest)}, ${ate.length ? ate.join('; ') : 'just a sandwich'}. Before that we ate at home. Nothing else out.`]); }
-    else { b.push(['me', 'Did you eat from the salad bar? That’s usually where these things come from.']); b.push(['them', 'Oh. Yes, I did. I think everybody does.']); }
+    else { b.push(['me', 'Did you drink the tap water? People are saying it’s the town water.']); b.push(['them', 'Oh. Yes, I must have. Everybody’s talking about the water.']); }
   }
   if (S.call.step >= 3) {
     if (S.call.others) { b.push(['me', 'Do you know anyone else who got sick after eating in town?']); b.push(['them', 'My cousin drives a truck through here. He and two people from his company ate at the truck stop and the diner on the highway that same week, and all three got sick back home. Their county health department called them.']); }
     else { b.push(['me', 'Thank you, that’s everything I need.']); b.push(['them', 'Okay. I hope you figure it out.']); }
   }
   if (S.call.step === 0) asks = `<button class="ask" data-act="callstart">Call case #${p.id}, ${esc(p.first)} ${esc(p.last)}</button>`;
-  else if (S.call.step === 1) asks = `<span class="eyebrow">Ask next</span><button class="ask" data-act="callq" data-v="open">“Walk me through that meal and the three days before it.”</button><button class="ask" data-act="callq" data-v="lead">“Did you eat from the salad bar? That’s usually where these things come from.”</button>`;
-  else if (S.call.step === 2) asks = `<span class="eyebrow">Ask next</span><button class="ask" data-act="callg" data-v="yes">“Do you know anyone else who got sick after eating in town?”</button><button class="ask" data-act="callg" data-v="no">“Thank you, that’s everything I need.”</button>`;
-  else asks = `<p class="small muted" style="margin:0">These calls and the team’s follow-up calls took until ${fmtClock(now())}.</p><div class="note ${S.call.open ? 'good' : 'warn'}">${S.call.open ? 'Open questions let people remember on their own, and they cover the days before the meal too.' : 'A leading question tells people what answer you want, and the field team copied your wording for the other interviews.'}</div><div class="note ${S.call.others ? 'good' : 'warn'}">${S.call.others ? 'Three travelers, reported by their home county, are on your line list now.' : 'You didn’t ask who else got sick.'}</div><button class="btn primary" data-act="open" data-id="ll">Open the line list</button>`;
+  else if (S.call.step === 1) asks = `<span class="eyebrow">Ask next</span>${shuffled([['open', '“Walk me through that meal and the three days before it.”'], ['lead', '“Did you drink the tap water? People are saying it’s the town water.”']], 'ask1').map(([v, t]) => `<button class="ask" data-act="callq" data-v="${v}">${t}</button>`).join('')}`;
+  else if (S.call.step === 2) asks = `<span class="eyebrow">Ask next</span>${shuffled([['yes', '“Do you know anyone else who got sick after eating in town?”'], ['no', '“Thank you, that’s everything I need for the investigation.”']], 'ask2').map(([v, t]) => `<button class="ask" data-act="callg" data-v="${v}">${t}</button>`).join('')}`;
+  else asks = `<p class="small muted" style="margin:0">These calls and the team’s follow-up calls took until ${fmtClock(now())}.</p><div class="note ${S.call.open ? 'good' : 'warn'}">${S.call.open ? 'Open questions let people remember on their own, and they cover the days before the meal too.' : 'A leading question tells people what answer you want, and the field team copied your wording for the other interviews. The water is one caller’s theory; now it’s in your data.'}</div><div class="note ${S.call.others ? 'good' : 'warn'}">${S.call.others ? 'Three travelers, reported by their home county, are on your line list now.' : 'You didn’t ask who else got sick.'}</div><button class="btn primary" data-act="open" data-id="ll">Open the line list</button>`;
   return win('Phone', S.call.step >= 1 && S.call.step < 3 ? 'On call' : '', `<h1 class="sr-only">Phone</h1><div class="callhead"><span class="av" style="background:rgba(0,0,0,.28)">#${p.id}</span><div><div style="font-weight:700">${esc(p.first)} ${esc(p.last)} · ${p.age}</div><div class="small">Case interview · ate at ${esc(restName(p.rest))}</div></div></div><div class="call"><div class="bubbles">${S.call.step ? b.map(([w, t]) => `<div class="b ${w}">${esc(t)}</div>`).join('') : '<p class="muted">Not connected.</p>'}</div><div class="asks">${asks}</div></div>${le}`);
 }
 function cap(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
@@ -463,11 +471,11 @@ function viewGraph() {
   }
   let read = '';
   if (bin) {
-    const SH = [['point', 'Point source: one exposure, one sharp peak'], ['continuous', 'Continuing common source'], ['propagated', 'Propagated, person to person'], ['two', 'Two separate common-source exposures, days apart']];
-    const ME = [['again', 'People were exposed at least twice, at many restaurants at once, so close the salad bars now and find out why it happened twice'], ['over', 'It was one bad batch and it’s over'], ['spread', 'Sick people passed it to others, so trace their close contacts'], ['ongoing', 'One source has been contaminated nonstop since early September']];
+    const SH = [['point', 'Point source: everyone exposed at about the same time'], ['continuous', 'Continuing common source: the exposure went on without a break'], ['propagated', 'Propagated: passed from person to person, one incubation period after another'], ['two', 'Two common-source exposures: people exposed at one time, then again days later']];
+    const ME = [['again', 'People were exposed at least twice, so it could happen again. Act before the analysis is done'], ['over', 'It was one bad batch and it’s over, so finish the analysis before advising any of the restaurants'], ['spread', 'Sick people passed it to others, so trace their close contacts and ask them to stay home'], ['ongoing', 'One source has been contaminated nonstop since early September, so look for the one supplier']];
     const placeTbl = c.readDone ? placeHTML() : '';
     read = c.readDone ? `<div class="note good">Clipped to the case file: ${esc((SH.find(x => x[0] === c.shape) || ['', c.shape])[1])}; ${esc((ME.find(x => x[0] === c.meaning) || ['', ''])[1].toLowerCase())}. Plotted in ${bin}-day bins.</div>${c.msg ? `<div class="note ${S.pts.curve + S.pts.shape + S.pts.meaning >= 18 ? 'good' : 'warn'}">${c.msg}</div>` : ''}${placeTbl}` :
-      `<fieldset><legend>Read your curve: what pattern is this?</legend><div style="display:grid;gap:8px">${SH.map(([v, t]) => `<label class="opt"><input type="radio" name="shape" value="${v}" data-bind="curve.shape" ${c.shape === v ? 'checked' : ''}><span>${t}</span></label>`).join('')}</div></fieldset>
+      `<fieldset><legend>Read your curve: what pattern is this?</legend><div style="display:grid;gap:8px">${shuffled(SH, 'sh').map(([v, t]) => `<label class="opt"><input type="radio" name="shape" value="${v}" data-bind="curve.shape" ${c.shape === v ? 'checked' : ''}><span>${t}</span></label>`).join('')}</div></fieldset>
       <fieldset><legend>What does that mean for the town?</legend><div style="display:grid;gap:8px">${shuffled(ME, 'me').map(([v, t]) => `<label class="opt"><input type="radio" name="meaning" value="${v}" data-bind="curve.meaning" ${c.meaning === v ? 'checked' : ''}><span>${t}</span></label>`).join('')}</div></fieldset>
       ${hint('<p class="small muted" style="margin:0">Salmonella symptoms usually begin 6 to 72 hours after eating, most often 12 to 36. Compare that with how long each burst lasted and how long the quiet stretch between them was.</p>')}
       <div class="row" style="margin-top:4px"><button class="btn primary" data-act="readcurve">Clip it to the case file</button></div>`;
@@ -483,7 +491,7 @@ function placeHTML() {
 }
 
 /* ---------- lab portal: patient isolates plus the environmental health field checks ---------- */
-const SITES = [['suppliers', 'Trace salad bar items back to suppliers and delivery records'], ['workers', 'Interview and test food workers; compare sick-leave dates with when customers got sick'], ['foods', 'Collect any salad bar food still on hand for culture'], ['temps', 'Check salad bar and cooler temperatures'], ['water', 'Check chlorine in the tap water at each restaurant'], ['dishes', 'Swab dishwashers and utensils'], ['menus', 'Collect menus and recipes from all ten restaurants']];
+const SITES = [['suppliers', 'Trace ingredients back to suppliers and delivery records'], ['workers', 'Interview and test food workers; compare sick-leave dates with when customers got sick'], ['foods', 'Collect any food still on hand from those days for culture'], ['temps', 'Check cooler and serving-line temperatures'], ['water', 'Check chlorine in the tap water at each restaurant'], ['dishes', 'Swab dishwashers and utensils'], ['menus', 'Collect menus and recipes from all ten restaurants']];
 const SITE_RESULT = {
   suppliers: 'Lettuce came from four different distributors. Dressings were made in house at five restaurants and came from two bottled brands at the other five. No item, supplier or delivery route reached all ten restaurants.',
   workers: 'Eleven food workers at seven restaurants were sick. Every one got sick on the same day as their first sick customers or later, and most had eaten from their own salad bar. None worked at more than one of the ten restaurants.',
@@ -522,7 +530,7 @@ function viewLab() {
     const s = S.env.sites; const cs = cases();
     const tblCols = [s.suppliers ? 'Lettuce from' : '', s.suppliers ? 'Dressing' : '', s.workers ? 'Sick workers' : '', s.foods ? 'Food culture' : ''].filter(Boolean);
     const rtbl = tblCols.length ? `<div style="overflow-x:auto" tabindex="0" role="region" aria-label="Field checks by restaurant"><table class="lab stack"><thead><tr><th>Restaurant</th><th>Your cases</th>${tblCols.map(c => `<th>${c}</th>`).join('')}</tr></thead><tbody>${REST.map(r => `<tr><th scope="row" style="text-align:left">${esc(r.name)}</th><td class="mono">${cs.filter(p => p.rest === r.id).length}</td>${s.suppliers ? `<td>${esc(r.lettuce)}</td><td>${esc(r.dressing)}</td>` : ''}${s.workers ? `<td>${r.workers ? r.workers + ', ' + esc(r.workerTiming) : 'None'}</td>` : ''}${s.foods ? `<td>${r.food[1] === 'pos' ? esc(r.food[0]) + ': <b>Salmonella Typhimurium</b>' : r.food[1] === 'neg' ? esc(r.food[0]) + ': no growth' : esc(r.food[0])}</td>` : ''}</tr>`).join('')}</tbody></table></div>` : '';
-    const ER = [['nofit', 'No shared supplier, item or sick worker explains illness at ten restaurants, and the contaminated foods differ from place to place. Whatever happened, happened at the salad bars themselves, at many restaurants at once.'], ['workers', 'Sick food workers at seven restaurants explain it: poor hand-washing spread it onto the salad bars.'], ['supplier', 'There must be a shared supplier we haven’t found. Keep tracing before drawing any conclusion.'], ['nothing', 'Field checks can’t tell us anything until the lab finishes.']];
+    const ER = [['nofit', 'Nothing we checked links all ten, so it happened at the restaurants themselves.'], ['workers', 'Sick food workers at seven restaurants explain it: poor hand-washing spread it onto the food.'], ['supplier', 'There must be a shared supplier we haven’t found. Keep tracing before drawing any conclusion.'], ['nothing', 'Field checks can’t tell us anything until the lab finishes.']];
     let rd;
     if (S.env.done) rd = `<div class="note ${S.pts.envRead >= 8 ? 'good' : 'warn'}">${S.env.msg}</div>`;
     else if (!s.suppliers && !s.workers) rd = `<div class="note warn">You didn’t trace suppliers or check food workers, so nothing here can say what links the restaurants, and a new round won’t be back before the briefing.</div><div class="row"><button class="btn primary" data-act="envread" data-v="none">Add results to the case file</button></div>`;
@@ -561,7 +569,7 @@ function viewTables() {
     const bar = truthExp('bar');
     const veh = `<label style="display:flex;flex-direction:column;gap:6px;font-weight:600">Which exposure is the most likely source?<select data-bind="tab.vehicle" ${T.read ? 'disabled' : ''} style="max-width:260px"><option value="">Choose…</option>${EXPOS.map(([k, n]) => `<option value="${k}" ${T.vehicle === k ? 'selected' : ''}>${n}</option>`).join('')}</select></label>`;
     const ex = ci ? `<fieldset><legend>Which exposures have a 95% CI that excludes 1?</legend><div class="checks">${EXPOS.map(([k, n]) => `<label><input type="checkbox" data-excl="${k}" ${T.excl[k] ? 'checked' : ''} ${T.read ? 'disabled' : ''}>${n}</label>`).join('')}</div></fieldset>` : '';
-    const MO = [['odds', `Cases had about ${f2(bar.or)} times the odds of eating from the salad bar that controls had. Illness was rare among diners, so that’s close to the risk ratio.`], ['chance', `Salad bar users had about a ${Math.min(99, Math.round(bar.or))}% chance of getting sick.`], ['count', `About ${f2(bar.or)} times as many cases as controls ate from the salad bar.`], ['norisk', 'Without attack rates, the table can’t say anything about risk.']];
+    const MO = [['odds', `Cases had about ${f2(bar.or)} times the odds of eating from the salad bar that controls had.`], ['chance', `Salad bar users had about a ${Math.min(99, Math.round(bar.or))}% chance of getting sick after eating at one of these restaurants.`], ['count', `About ${f2(bar.or)} times as many cases as controls ate from the salad bar during those two weeks.`], ['norisk', 'Without attack rates, the table can’t say anything about risk.']];
     const mean = `<fieldset><legend>What does the salad bar’s odds ratio of ${f2(bar.or)} mean?</legend><div style="display:grid;gap:8px">${shuffled(MO, 'mo').map(([v, t]) => `<label class="opt"><input type="radio" name="mean" value="${v}" data-bind="tab.mean" ${T.mean === v ? 'checked' : ''} ${T.read ? 'disabled' : ''}><span>${esc(t)}</span></label>`).join('')}</div></fieldset>`;
     reading = `<section class="food" style="padding:16px;display:flex;flex-direction:column;gap:12px"><div><span class="eyebrow">Read the table</span><h2 style="font-size:20px;margin-top:4px">What does it say?</h2></div>${veh}${ex}${mean}
       ${T.rmsg ? `<div class="note ${S.pts.vehicle + S.pts.excl + S.pts.mean >= 9 ? 'good' : 'warn'}">${T.rmsg}</div>` : ''}
@@ -582,7 +590,7 @@ function viewStrat() {
     return `<section class="food" style="padding:16px;display:flex;flex-direction:column;gap:14px">${head}</section>`;
   }
   const tx = truthStrat('bar'); const ro = s.tablesOk ? 'readonly' : '';
-  const opts = shuffled([['notind', 'Lettuce isn’t a risk on its own. Its crude link came from salad bar users; lettuce on burgers and sandwiches didn’t make people sick.'], ['partial', 'Some of lettuce’s link is confounding, but an association remains after adjusting. Keep it on the list and check it.'], ['both', 'Lettuce is a second source, as important as the salad bar.'], ['barconf', 'The salad bar’s effect is confounded by lettuce.']], 'interp');
+  const opts = shuffled([['notind', 'Lettuce isn’t a risk on its own. Its crude link came from salad bar users.'], ['partial', 'Some of lettuce’s link is confounding, but an association remains after adjusting. Keep it on the list and check it.'], ['both', 'Lettuce is a second source, as important as the salad bar.'], ['barconf', 'The salad bar’s effect is confounded by lettuce.']], 'interp');
   return `<section class="food" style="padding:16px;display:flex;flex-direction:column;gap:14px">${head}
     <div class="row" style="align-items:flex-start;gap:24px">${stratTable(tx.strata[1], 'Ate from the salad bar', 'Ate lettuce')}${stratTable(tx.strata[0], 'Didn’t eat from the salad bar', 'Ate lettuce')}</div>
     ${[tx.strata[1], tx.strata[0]].some(g => !isFinite(IC.oddsRatio(g).or)) && !s.tablesOk ? `<p class="note" style="margin:0">${IC.Link.NA_NOTE}</p>` : ''}
@@ -615,13 +623,13 @@ function viewBudget(b) {
   const tot = budgetTotal(); const over = tot > BUDGET_CAP;
   return `<fieldset><legend>Budget request: the health officer has ${money(BUDGET_CAP)} in the emergency line this month</legend>
     <p class="small muted" style="margin:0 0 8px;max-width:66ch">Pick what you’d fund. Costs are made-up planning figures for this exercise.${hint(' Fund what pins down the source and gets the salad bars safely back. In a small town, spending that signals danger the evidence doesn’t show costs twice: once in dollars and once on Main Street.')}</p>
-    <div style="display:grid;gap:6px">${BUDGET.map(([k, t, c]) => `<label class="opt" style="display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center"><input type="checkbox" data-bud="${k}" ${b.budget[k] ? 'checked' : ''} ${b.sent ? 'disabled' : ''}><span>${t}</span><span class="mono">${money(c)}</span></label>`).join('')}</div>
+    <div style="display:grid;gap:6px">${shuffled(BUDGET, 'bud').map(([k, t, c]) => `<label class="opt" style="display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center"><input type="checkbox" data-bud="${k}" ${b.budget[k] ? 'checked' : ''} ${b.sent ? 'disabled' : ''}><span>${t}</span><span class="mono">${money(c)}</span></label>`).join('')}</div>
     <div class="row" style="justify-content:flex-end;margin-top:8px"><span class="mono" id="budtotal" style="font-weight:600;${over ? 'color:var(--bad,#B42318)' : ''}">Requested ${money(tot)} of ${money(BUDGET_CAP)}${over ? ' · over the line' : ''}</span></div></fieldset>`;
 }
-const RECS = [['bars', 'Keep the salad bars at all ten restaurants closed and throw out what was on them; reopen after cleaning and inspection'], ['clinicians', 'Ask clinicians to culture stool from anyone with diarrhea and fever, and send isolates to the state lab'], ['workers', 'Keep sick food workers off work until they’re cleared'], ['public', 'Tell the public what to watch for and when to see a doctor, and that restaurants stay open without salad bars'], ['watch', 'When self-serve food comes back, restaurants keep staff watching it and report anything odd'], ['closeall', 'Close every restaurant in town until further notice'], ['boil', 'Issue a boil-water notice for the town'], ['abx', 'Recommend antibiotics for everyone who ate out in September'], ['blame', 'Announce that sick food workers caused the outbreak']];
+const RECS = [['bars', 'Close the salad bars at all ten restaurants; sample what’s on them, then throw it out; reopen after cleaning and inspection'], ['clinicians', 'Ask clinicians to culture stool from anyone with diarrhea and fever, and send isolates to the state lab'], ['workers', 'Keep sick food workers off work until they’re cleared'], ['public', 'Tell the public what to watch for and when to see a doctor, and that restaurants stay open without salad bars'], ['watch', 'When self-serve food comes back, restaurants keep staff watching it and report anything odd'], ['closeall', 'Close every restaurant in town until further notice'], ['boil', 'Issue a boil-water notice for the town'], ['abx', 'Recommend antibiotics for everyone who ate out in September'], ['blame', 'Announce that sick food workers caused the outbreak']];
 const GOOD_RECS = ['bars', 'clinicians', 'workers', 'public', 'watch'], BAD_RECS = ['closeall', 'boil', 'abx', 'blame'];
 const INTERP_LINE = { notind: 'Lettuce is not a risk on its own; its crude link came from salad bar users, and lettuce from the same suppliers served on burgers and sandwiches did not make people sick.', partial: 'Some of lettuce’s link is confounding, but an association remains after adjusting. We are keeping it on the list.', both: 'Lettuce looks like a second source.', barconf: 'The salad bar’s effect is confounded by lettuce.' };
-const VERDICT = [['handlers', 'Natural: sick food workers spread it'], ['supplier', 'Natural: a contaminated supply we haven’t found yet'], ['possible', 'Possibly deliberate: the pattern doesn’t fit a natural source, and law enforcement should review it'], ['certain', 'Deliberate: someone contaminated the salad bars on purpose']];
+const VERDICT = [['handlers', 'Natural: sick food workers spread it while handling the food'], ['supplier', 'Natural: a contaminated supply that our tracing hasn’t found yet'], ['possible', 'Possibly deliberate: refer it for law enforcement review'], ['certain', 'Deliberate: someone contaminated the salad bars on purpose']];
 function viewBrief() {
   const ready = S.strat.done && S.labSeen && S.env.sent;
   if (!ready) return win('Briefing', '', `<div class="wbody"><div class="locked">Finish the case-control table, the lettuce check, the patients’ lab results and the field checks before you brief the health officer.</div></div>`);
@@ -638,34 +646,36 @@ function viewBrief() {
   return win('New message · Briefing', b.sent ? 'sent' : 'draft', `<div class="wbody">
     <h1 class="sr-only">Briefing to the health officer</h1><div class="small" style="display:grid;grid-template-columns:70px 1fr;gap:4px"><span class="muted">To</span><span>County health officer</span><span class="muted">Cc</span><span>Supervisor</span><span class="muted">Subject</span><b>Harlow Bend Salmonella outbreak: findings and recommendations</b></div>
     <div class="note"><span class="eyebrow">Built from your own work</span><br><b>Situation.</b> ${cs.length} reports meet our case definition${nTrav ? `, ${nTrav} of them travelers reported by their home county` : ''}. They ate at ${restCount()} different restaurants. Onsets run from ${dl(Math.min(...on))} to ${dl(Math.max(...on))}${waveTxt}. We compared them with ${controls().length} people who ate at the same restaurants in the same weeks and didn’t get sick.<br><b>Findings.</b> ${finding}</div>
-    <fieldset><legend>Recommendations: pick what you’d tell restaurants and the public</legend><div class="checks" style="grid-template-columns:repeat(auto-fill,minmax(260px,1fr))">${RECS.map(([k, t]) => `<label><input type="checkbox" data-rec="${k}" ${b.recs[k] ? 'checked' : ''} ${b.sent ? 'disabled' : ''}>${t}</label>`).join('')}</div></fieldset>
+    <fieldset><legend>Recommendations: pick what you’d tell restaurants and the public</legend><div class="checks" style="grid-template-columns:repeat(auto-fill,minmax(260px,1fr))">${shuffled(RECS, 'recs').map(([k, t]) => `<label><input type="checkbox" data-rec="${k}" ${b.recs[k] ? 'checked' : ''} ${b.sent ? 'disabled' : ''}>${t}</label>`).join('')}</div></fieldset>
     ${S.level === 'mha' ? viewBudget(b) : ''}
-    <fieldset><legend>Your call (required): what kind of outbreak is this?</legend><div style="display:grid;gap:8px">${VERDICT.map(([k, t]) => `<label class="opt"><input type="radio" name="verdict" value="${k}" data-bind="brief.verdict" ${b.verdict === k ? 'checked' : ''} ${b.sent ? 'disabled' : ''}><span>${t}</span></label>`).join('')}</div></fieldset>
+    <fieldset><legend>Your call (required): what kind of outbreak is this?</legend><div style="display:grid;gap:8px">${shuffled(VERDICT, 'ver').map(([k, t]) => `<label class="opt"><input type="radio" name="verdict" value="${k}" data-bind="brief.verdict" ${b.verdict === k ? 'checked' : ''} ${b.sent ? 'disabled' : ''}><span>${t}</span></label>`).join('')}</div></fieldset>
     ${ta('brief.defense', 'Defend your call (required): what evidence supports it, and what would change your mind?', 4)}
     ${ta('brief.bottom', 'Your bottom line for restaurants and the public, in a sentence or two (required): what should they do this week?', 2)}
     ${isE() ? ta('brief.limits', 'Limitations (required): what could bias these results, and in which direction?', 4) : ''}
     ${ta('brief.text', 'Anything else for the health officer (optional)', 2)}
     ${b.sent ? `<div class="note ${b.sentAt > DUE ? 'warn' : 'good'}">Sent ${fmtClock(b.sentAt)}${b.sentAt > DUE ? ', after the noon deadline' : ''}. The health officer replied.</div><div class="row"><button class="btn primary" data-act="mail" data-id="m8">Read the reply</button></div>` : `<div class="row"><button class="btn primary" data-act="sendbrief">Send briefing</button><span class="small muted">It’s ${fmtClock(now())}. Due Thu 12:00 PM.</span></div>`}</div>`);
 }
-function limScore(t) {
-  const x = (t || '').toLowerCase(); let n = 0; const hits = [];
-  if (/control|selection|receipt|reservation|companion|overmatch/.test(x)) { n++; hits.push('controls'); }
-  const hedge = /away from[^.]*toward|toward[^.]*away from|either direction|both directions|up or down/.test(x);
-  if (!hedge && /(over|under)estimat|inflat|exaggerat|higher than|lower than|away from (the )?null|toward(s)? (the )?(null|1|one)|biased (up|down|upward|downward)|too high|too low|push(es|ed)? (the )?(odds ratio|or|estimate) (up|down|higher|lower)/.test(x)) { n++; hits.push('direction'); }
-  if (/recall|memory|remember|leading|days later|weeks later/.test(x)) { n++; hits.push('recall'); }
-  if (/misclassif|case definition|culture|untested|not tested|sensitiv|traveler|under.?(count|ascertain|report)|missed case|sample|small (number|sample)|chance|confound|non.?respon/.test(x)) { n++; hits.push('other'); }
-  return { n, hits };
-}
-function defenseScore(t) {
-  const x = (t || '').toLowerCase(); const hits = [];
-  if (/\b(ten|10|many|several|multiple|different|unrelated|separate|independent)\b[^.]{0,30}restaurant/.test(x)) hits.push('restaurants');
-  if (/supplier|distributor|deliver|shared (source|item|ingredient)|common (source|item|ingredient|supplier)|no single (item|ingredient|food)|different (items|foods)/.test(x)) hits.push('supplier');
-  if (/strain|sequenc|wgs|genom|pulsenet|allele|cluster|same (type|bug|organism|salmonella)|typhimurium/.test(x)) hits.push('strain');
-  if (/worker|handler|employee|staff|cook|server/.test(x)) hits.push('workers');
-  if (/wave|burst|twice|two (peaks|clusters|times|separate)|gap|quiet/.test(x)) hits.push('waves');
-  if (/lettuce|burger|sandwich|not one (item|ingredient)|whole (bar|salad bar)|the bars? (themselves|itself)/.test(x)) hits.push('bar');
-  if (/can.?t rule out|cannot rule out|possibl|may (be|have)|might|not (yet )?(proof|proven|certain|sure)|law enforcement|fbi|sheriff|would change my mind|change my mind/.test(x)) hits.push('hedge');
-  return { n: Math.min(5, hits.length), hits };
+/* ---------- what the student writes: shown next to a strong answer, never scored (shared/written.js) ---------- */
+const RISKS = [
+  [/\b(reopen|open|eat|use|enjoy|keep using)\b.*\bsalad ?bars?\b|\bsalad ?bars?\b.*\b(safe|fine|ok|okay|open)\b/i, 'It reads as if the salad bars are safe to use. They were the source, and it had already happened twice.'],
+  [/\b(workers?|handlers?|cooks?|servers?|employees|lettuce|water|supplier)\b.*\b(caused?|to blame|responsible|at fault|source|culprit|made (people|them|everyone|customers) sick)\b/i, 'It reads as if food workers, lettuce, the water or a supplier caused this. Your data don’t support that.'],
+  [/\b(poison(ed|ing|er)?|attack(ed|er)?|terroris\w*|sabotag\w*|on purpose|deliberate(ly)?)\b/i, 'It tells the public this was deliberate. That wasn’t established yet, and saying so can harm the review by law enforcement.'],
+  [/\bantibiotics?\b/i, 'It reads as if people should take antibiotics. They aren’t recommended for well people, or for most people with Salmonella diarrhea.']
+];
+function writtenFlags() { return IC.Written.risk(S.brief.bottom, RISKS); }
+function written() {
+  const f = truthExp('bar');
+  return [
+    { label: 'Your defense of your call', text: S.brief.defense,
+      model: `Possibly deliberate. ${S.wgsSeen ? 'One strain' : 'One serotype'} made people sick at ten restaurants that share no owner, supplier or worker. Cases came in two bursts with quiet days between. Food workers got sick with their customers, not before them, and lettuce from the same distributors didn’t make people sick away from the salad bars. None of that proves intent. A shared item, a worker who links the restaurants, or matching cases in other towns would change my mind.`,
+      checks: ['name the evidence, not only the conclusion?', 'say why food workers or a supplier don’t explain it?', 'say what you can’t show, like who or why?', 'say what would change your mind?'] },
+    { label: 'Your bottom line for restaurants and the public', text: S.brief.bottom, flags: writtenFlags(),
+      model: 'Keep the salad bars closed at all ten restaurants. Let us sample what’s on them before you throw it out, and reopen only after cleaning and an inspection. The rest of the menu is fine to serve. If you ate out in Harlow Bend this month and have diarrhea and a fever, see a doctor and ask for a stool test.',
+      checks: ['close the salad bars?', 'say samples come before the food is thrown out?', 'tell sick people what to do?', 'stay away from guesses about who or why?'] },
+    { label: 'Your limitations section', text: isE() ? S.brief.limits : '',
+      model: `Controls came from receipts and reservations at the same restaurants, so people who paid cash without a reservation may be missing. If they used the salad bar more often than our controls did, the odds ratio is too high; if less often, it’s too low. We interviewed people days to weeks after the meal, and sick people may have thought harder about what they ate, which pushes the ratio up. Mild illness that was never reported is missing${S.call.others ? '' : ', and so are travelers who got sick at home'}. With ${cases().length} cases the interval is wide. None of this is likely to explain an odds ratio of ${f2(f.or)}.`,
+      checks: ['say how controls were chosen and who that leaves out?', 'name a bias from how people remember?', 'say which way each one pushes the odds ratio?', 'say whether it’s enough to change your conclusion?'] }
+  ];
 }
 function groupsNow() {
   const p = S.pts; const clamp = v => Math.max(0, Math.min(20, Math.round(v)));
@@ -675,15 +685,14 @@ function groupsNow() {
     ['Measures of association', 'case-control table', clamp(p.hand + p.vehicle + p.excl + p.mean)],
     ['Confounding', 'stratified tables', clamp(p.strat + p.interp)],
     ['Lab and environment', 'field checks and lab results', clamp(p.env + p.envRead)],
-    ['Interviewing and communication', 'calls and briefing', clamp(p.open + p.others + p.recs + p.bottom + p.push + p.late)],
+    ['Interviewing and communication', 'calls and briefing', clamp(p.open + p.others + p.recs + p.push + p.late)],
     ['Field judgment', 'calls and emails', judgeScore()],
-    ['Recognizing a deliberate event', 'law enforcement call and your written call', clamp(p.call + p.callmsg + p.verdict + p.defense)]
+    ['Recognizing a deliberate event', 'law enforcement call and your call on the cause', clamp(p.call + p.callmsg + p.verdict)]
   ];
   if (S.level === 'mha') g.push(['Resources', 'budget request', clamp(p.budget || 0)]);
-  if (isE()) g.push(['Limitations', 'your own section', clamp(p.lim || 0)]);
   return g;
 }
-const RATING_TEXT = { early: 'too early, on thin evidence', fair: 'reasonable, a little early', good: 'well timed', never: 'never called' };
+const RATING_TEXT = { early: 'an early heads-up, before much evidence', fair: 'early, with part of the pattern', good: 'with the pattern in hand', never: 'never called' };
 function viewDebrief() {
   const st = S.defStats || { sensitivity: 0, specificity: 0 };
   const groups = groupsNow();
@@ -694,23 +703,21 @@ function viewDebrief() {
   if (breach) notes.push('You agreed to send a restaurant owner the names of sick customers. A confidentiality breach caps this case at 69, whatever else went right.');
   // the deliberate-event skill first: it's the point of this case
   if (!S.le.called) notes.push(`You never called the law enforcement liaison line. One strain at ${restCount()} unrelated restaurants, no shared supplier, workers who got sick alongside their customers and two separate bursts don’t fit a natural outbreak. Public health doesn’t have to prove a crime to make that call; it has to notice that nothing natural explains the pattern.`);
-  else if (S.le.rating === 'early') notes.push(`You called law enforcement at ${fmtClock(S.le.at)} with ${S.le.evidence.length ? 'only ' + list3(S.le.evidence.map(k => EV_LABEL[k])) : 'no analysis done yet'}. The agent heard an ordinary restaurant outbreak, a deputy’s questions started rumors, and your next call would have carried less weight. Calling early isn’t wrong in itself; calling before you can say what doesn’t fit is.${S.level === 'mha' ? ' In a town this size, a week of empty dining rooms costs the ten restaurants an estimated $150,000 in sales (a made-up figure for this exercise).' : ''}`);
-  else if (S.le.rating === 'fair') notes.push(`You called law enforcement at ${fmtClock(S.le.at)} with ${list3(S.le.evidence.map(k => EV_LABEL[k]))}. Reasonable. With the field checks or the sequencing alongside the rest, you’d have had a pattern they couldn’t brush off.`);
-  else notes.push(`You called law enforcement at ${fmtClock(S.le.at)} with ${list3(S.le.evidence.map(k => EV_LABEL[k]))}. Well timed: enough to show a pattern no natural source explains, early enough that the salad bars were still a live question.`);
-  if (S.le.called && S.le.say === 'accuse') notes.push('On the call you said someone poisoned the salad bars. The epidemiology can show the pattern doesn’t fit a natural source; it can’t show intent or who. Say what you know and what doesn’t fit.');
-  if (S.le.called && S.le.say === 'handoff') notes.push('On the call you asked law enforcement to take over. A criminal investigation runs alongside the public health response, never instead of it. People were still getting sick.');
+  else if (S.le.rating === 'early') notes.push(`You called law enforcement at ${fmtClock(S.le.at)} with ${S.le.evidence.length ? 'only ' + list3(S.le.evidence.map(k => EV_LABEL[k])) : 'no analysis done yet'}. Calling early is fine: a heads-up starts the two sides talking, and waiting for proof can slow them down. What was missing was the second call, once the field checks or the sequencing showed what doesn’t fit.`);
+  else if (S.le.rating === 'fair') notes.push(`You called law enforcement at ${fmtClock(S.le.at)} with ${list3(S.le.evidence.map(k => EV_LABEL[k]))}. A good, early call. Calling back with the rest of the field checks or the sequencing would have given them the whole pattern.`);
+  else notes.push(`${leCalls().length > 1 ? 'You kept law enforcement up to date. By your last call, at' : 'You called law enforcement at'} ${fmtClock(S.le.at)}${leCalls().length > 1 ? ', you had' : ' with'} ${list3(S.le.evidence.map(k => EV_LABEL[k]))}. That’s enough to show a pattern no natural source explains.`);
+  if (leCalls().some(c => c.say === 'accuse')) notes.push('On the call you said someone poisoned the food, and it got around. The epidemiology can show the pattern doesn’t fit a natural source; it can’t show intent or who. Say what you know and what doesn’t fit.' + (S.level === 'mha' ? ' In a town this size, a week of empty dining rooms costs the ten restaurants an estimated $150,000 in sales (a made-up figure for this exercise).' : ''));
+  if (leCalls().some(c => c.say === 'handoff')) notes.push('On the call you asked law enforcement to take over. A criminal investigation runs alongside the public health response, never instead of it. People were still getting sick.');
   if (S.brief.verdict === 'handlers') notes.push('You called it a food-handler outbreak. The workers got sick on the same day as their customers or later, most had eaten from their own salad bar, and none worked at more than one restaurant. Workers can’t explain one strain at ten separate kitchens.');
   if (S.brief.verdict === 'supplier') notes.push('You called it a supply problem not yet found. A contaminated supply would make people sick from that item wherever it was served. Lettuce from the same distributors was safe on burgers and sandwiches, and no item reached all ten restaurants.');
   if (S.brief.verdict === 'certain') notes.push('You called it deliberate, full stop. The epidemiology says a natural source doesn’t explain the pattern. It doesn’t prove intent; that’s for law enforcement to establish. “Possibly deliberate, refer it” is as far as the data go.');
-  const df = defenseScore(S.brief.defense);
-  if (df.n < 4) { const miss = []; if (!df.hits.includes('strain')) miss.push('one strain across restaurants'); if (!df.hits.includes('supplier')) miss.push('no shared supplier'); if (!df.hits.includes('workers')) miss.push('when the workers got sick'); if (!df.hits.includes('waves')) miss.push('two separate bursts'); if (!df.hits.includes('restaurants')) miss.push('how many unrelated restaurants'); notes.push(`Your written defense left out ${list3(miss.slice(0, 3))}. A defense names the evidence, and what would change your mind.`); }
   if (st.sensitivity < 1 || st.specificity < 1) notes.push(`Your case definition caught ${(st.sensitivity * 100).toFixed(0)}% of the outbreak cases and correctly left out ${(st.specificity * 100).toFixed(0)}% of the reports that weren’t. A real report would say why you drew the line where you did.`);
   if (!S.def.exclOther) notes.push('Your definition kept people whose stool grew norovirus or Campylobacter. When the lab names a different organism, that person belongs to a different story.');
   if (S.def.maxHours && S.def.maxHours < 72) notes.push(`A ${S.def.maxHours}-hour window cuts off much of Salmonella’s 6 to 72 hour incubation and dropped real cases.`);
   if (S.def.maxHours && S.def.maxHours > 144) notes.push(`A ${S.def.maxHours}-hour window reaches far past Salmonella’s incubation period, so it pulled in illness caught somewhere else.`);
   const missedLab = reportsVisible().filter(q => q.cx === 1 && !q.dup && !q.isCase);
   if (missedLab.length && !S.defRevised) notes.push(`${missedLab.length} culture-confirmed ${missedLab.length === 1 ? 'patient' : 'patients'} didn’t meet your definition, and you kept it as it was. Lab results are a reason to revisit a definition that’s too tight.`);
-  if (S.call.open === false) { const fixed = IC.oddsRatio(IC.twoByTwo(pop().map(q => Object.assign({}, q, { bar: q.bar0 !== undefined ? q.bar0 : q.bar })), 'bar')).or; const biased = f2(truthExp('bar').or) !== f2(fixed); notes.push(biased ? `Your leading question went into the field team’s script. Two cases who never went near a salad bar “remembered” it, which moved its odds ratio to ${f2(truthExp('bar').or)}. Without that recall bias it was ${f2(fixed)}.` : 'Your leading question went into the field team’s script, and two cases who never went near a salad bar “remembered” it. Your case definition happened to leave both out, so the numbers didn’t move this time. The script was still biased.'); }
+  if (S.call.open === false) { const fixed = IC.oddsRatio(IC.twoByTwo(pop().map(q => Object.assign({}, q, { water: q.water0 !== undefined ? q.water0 : q.water })), 'water')).or, got = truthExp('water').or; notes.push('Your leading question went into the field team’s script. Cases who never drank the tap water “remembered” it' + (f2(got) !== f2(fixed) ? `, which moved its odds ratio to ${f2(got)}. Without that recall bias it was ${f2(fixed)}.` : '. Your case definition happened to leave them out, so the numbers didn’t move this time. The script was still biased.')); }
   if (!S.call.others) notes.push('You didn’t ask who else got sick. Three travelers who ate in town and got sick at home never made it into your data.');
   if (S.dupInData) notes.push(`You counted ${D.dup.first} ${D.dup.last} twice, once for the ER and once for the clinic. Same patient, two rows, both in your salad bar column.`);
   if (S.env.sent && !S.env.done) notes.push('You never added the field results to your case file, so that half of the lab and environment score stayed at zero. When a result matters to your briefing, the lab portal lets you wait for it.');
@@ -720,7 +727,7 @@ function viewDebrief() {
   const BADP = { closeall: 'close every restaurant', boil: 'boil its water', abx: 'take antibiotics', blame: 'blame the food workers' };
   const badRecs = BAD_RECS.filter(k => S.brief.recs[k]).map(k => BADP[k]);
   if (badRecs.length) notes.push(`Your briefing told the town to ${list3(badRecs)}. ${S.brief.recs.boil ? 'The water tested normal and wasn’t linked to illness. ' : ''}${S.brief.recs.abx ? 'Antibiotics aren’t recommended for well people, or for most people with Salmonella diarrhea. ' : ''}${S.brief.recs.closeall ? 'Closing kitchens adds nothing once the salad bars are shut. ' : ''}${S.brief.recs.blame ? 'The evidence doesn’t support blaming the workers, and saying so in public would have closed a question that was still open.' : ''}`.trim());
-  if (!S.brief.recs.bars) notes.push('The briefing didn’t keep the salad bars closed, which is the step that prevents a third burst.');
+  if (!S.brief.recs.bars) notes.push('The briefing didn’t close the salad bars, which is the step that prevents a third burst.');
   if (!S.brief.recs.watch) notes.push('If contamination may have been deliberate, self-serve food that nobody watches is the gap. Staff keeping an eye on reopened salad bars is the cheap fix.');
   if (!S.brief.recs.clinicians) notes.push('Clinicians needed asking to culture stool. Isolates are what tie new patients to the outbreak strain.');
   if (S.brief.sentAt > DUE) notes.push(`Your briefing went out at ${fmtClock(S.brief.sentAt)}, after the noon deadline. Time spent on the wrong leads came out of the town’s decision time.`);
@@ -739,32 +746,23 @@ function viewDebrief() {
   IC.Link.rankNotes(notes, groups, breach);
   const rec = buildRecord(total, groups, notes, breach); recordAttempt(rec);
   const tries = attempts()[S.level] || [rec];
-  const trapRows = seenTraps().map(t => { const o = t.opts.find(x => x[0] === S.dec[t.id]); return `<li><b>${esc(t.from)}, “${esc(t.subj)}”</b> ${o ? esc(o[4]) : 'You never replied. Unanswered mail is a choice too.'}</li>`; }).join('');
+  const trapRows = seenTraps().map(t => { const o = t.opts.find(x => x[0] === S.dec[t.id]); return `<li><b>${esc(t.from)}, “${esc(t.subj)}”</b> ${o ? esc(o[4]) : IC.Written.unansweredHTML(t)}</li>`; }).join('');
   const f = truthExp('bar'); const sx = truthStrat();
   const vName = (VERDICT.find(v => v[0] === S.brief.verdict) || ['', '—'])[1].split(':')[0];
   return win('After-action review', 'Case closed', `<div class="wbody" style="display:flex;flex-direction:row;flex-wrap:wrap;gap:24px;align-items:flex-start">
     <div class="folder" style="flex:1 1 320px;min-width:0"><span class="stamp">CLOSED</span><h1 style="font-size:28px;margin:14px 0 10px">Main Street</h1>
-    <dl style="margin:0;display:grid;grid-template-columns:130px minmax(0,1fr);gap:8px 12px"><dt class="muted">Agent</dt><dd style="margin:0"><i>Salmonella</i> Typhimurium, one strain</dd><dt class="muted">Vehicle</dt><dd style="margin:0">Salad bars at ten restaurants</dd><dt class="muted">Cause</dt><dd style="margin:0">Deliberate contamination, established later by law enforcement</dd><dt class="muted">Cases</dt><dd style="margin:0" class="mono">${cases().length} cases · ${controls().length} controls</dd><dt class="muted">Key measure</dt><dd style="margin:0" class="mono">OR ${f2(f.or)}${isU() ? '' : ` (${ci2(f.lo, f.hi)})`}</dd><dt class="muted">Lettuce</dt><dd style="margin:0" class="mono">crude ${f2(sx.crudeOr)}, adjusted ${f2(sx.mhOr)}</dd><dt class="muted">Your call</dt><dd style="margin:0">${esc(vName)}</dd><dt class="muted">Law enforcement</dt><dd style="margin:0">${S.le.called ? `Called ${fmtClock(S.le.at)}, ${RATING_TEXT[S.le.rating]}` : 'Never called'}</dd></dl></div>
+    <dl style="margin:0;display:grid;grid-template-columns:130px minmax(0,1fr);gap:8px 12px"><dt class="muted">Agent</dt><dd style="margin:0"><i>Salmonella</i> Typhimurium, one strain</dd><dt class="muted">Vehicle</dt><dd style="margin:0">Salad bars at ten restaurants</dd><dt class="muted">Cause</dt><dd style="margin:0">Deliberate contamination, established later by law enforcement</dd><dt class="muted">Cases</dt><dd style="margin:0" class="mono">${cases().length} cases · ${controls().length} controls</dd><dt class="muted">Key measure</dt><dd style="margin:0" class="mono">OR ${f2(f.or)}${isU() ? '' : ` (${ci2(f.lo, f.hi)})`}</dd><dt class="muted">Lettuce</dt><dd style="margin:0" class="mono">crude ${f2(sx.crudeOr)}, adjusted ${f2(sx.mhOr)}</dd><dt class="muted">Your call</dt><dd style="margin:0">${esc(vName)}</dd><dt class="muted">Law enforcement</dt><dd style="margin:0">${S.le.called ? `${leCalls().length > 1 ? 'Last call' : 'Called'} ${fmtClock(S.le.at)}, ${RATING_TEXT[S.le.rating]}` : 'Never called'}</dd></dl></div>
     <div style="flex:2 1 420px;min-width:0;display:flex;flex-direction:column;gap:14px">
-    <div class="row" style="justify-content:space-between"><div class="who"><span class="av" style="background:#6B5BA8">SV</span><div><b>Supervisor</b><div class="small muted">Fri 4:30 PM · ${LEVEL_NAMES[S.level] || ''} · attempt ${tries.length}${tries.length > 1 ? `, first score ${tries[0].score}` : ''}</div></div></div><div style="text-align:right"><div class="mono" style="font-size:36px;font-weight:600;line-height:1">${total}</div><div class="small muted">of 100</div></div></div>
+    <div class="row" style="justify-content:space-between"><div class="who"><span class="av" style="background:#6B5BA8">SV</span><div><b>Supervisor</b><div class="small muted">Fri 4:30 PM · ${LEVEL_NAMES[S.level] || ''} · attempt ${tries.length}${tries.length > 1 ? `, first score ${tries[0].score}` : ''}</div></div></div><div style="text-align:right"><div class="mono" style="font-size:36px;font-weight:600;line-height:1">${total}</div><div class="small muted">of 100, writing not counted</div></div></div>
     <div>${groups.map(([n, w, v]) => `<div class="skill"><span>${n} <span class="muted small">· ${w}</span></span><span class="bar" aria-hidden="true"><i style="width:${v * 5}%"></i></span><span class="mono" style="text-align:right">${v}/20</span></div>`).join('')}</div>
     <ul style="margin:0;padding-left:20px;display:grid;gap:6px;max-width:66ch">${notes.slice(0, notes.top || 3).map(n => `<li>${esc(n)}</li>`).join('')}</ul>${notes.length > (notes.top || 3) ? `<details class="rubric" style="max-width:66ch;border:1px solid var(--line);border-radius:8px"><summary>${notes.length - (notes.top || 3)} more ${notes.length - (notes.top || 3) === 1 ? 'note' : 'notes'} on this run</summary><ul style="margin:0;padding:10px 14px 12px 34px;display:grid;gap:6px">${notes.slice(notes.top || 3).map(n => `<li>${esc(n)}</li>`).join('')}</ul></details>` : ''}
     <h2 style="font-size:17px;margin-top:6px">Your calls and emails</h2><ul style="margin:0;padding-left:20px;display:grid;gap:6px;max-width:66ch">${trapRows}</ul>
-    ${S.brief.defense ? `<div class="note"><span class="eyebrow">Your written defense</span><br>${esc(S.brief.defense)}</div>` : ''}
-    ${isE() && S.brief.limits ? `<div class="note"><span class="eyebrow">Your limitations section</span><br>${esc(S.brief.limits)}<br><span class="small muted">${limNote()}</span></div>` : ''}
+    ${IC.Written.reviewHTML(written())}
     <div class="note"><span class="eyebrow">What happened next</span><br>In this story, the criminal investigation that followed, not the epidemiology, established that the salad bars had been contaminated on purpose, and by whom. The epidemiologist’s job was to notice that nothing natural explained the pattern, say so plainly to the right people, and keep protecting the town while others did theirs.<br><span class="small muted">Based on a real 1984 outbreak in a small US town. There, investigators first blamed food workers, and the deliberate cause came to light about a year later during a criminal investigation. Harlow Bend, its restaurants, its people and every number here are made up.</span></div>
     ${IC.Link.triesLeft(tries.length) > 0 ? `<div class="row"><button class="btn primary" data-act="replay">${IC.Link.data ? 'Replay this case' : 'Replay with a new dataset'}</button><button class="btn" data-act="restart">Start this case over</button></div>` : `<p class="small muted" style="margin:0">You’ve used the ${IC.Link.tries === 1 ? 'one run' : IC.Link.tries + ' runs'} your instructor allowed at this level.</p>`}
     ${IC.Pilot.surveyHTML(S, APPS.map(([k, l]) => [k, l]))}
     ${IC.Export.panelHTML()}</div></div>`);
 }
-function limNote() {
-  const h = limScore(S.brief.limits).hits; const miss = [];
-  if (!h.includes('controls')) miss.push('how controls were chosen');
-  if (!h.includes('direction')) miss.push('which way each bias pushes the odds ratio');
-  if (!h.includes('recall')) miss.push('recall a week or more after a meal');
-  return miss.length ? 'Missing: ' + miss.join('; ') + '.' : 'Covers control selection, recall and direction of bias.';
-}
-
 /* ---------- result record: one per finished attempt, kept for the score export ---------- */
 function buildRecord(total, groups, notes, breach) {
   const tr = truthExp(HAND);
@@ -781,13 +779,13 @@ function buildRecord(total, groups, notes, breach) {
       environment: { sitesSampled: SITES.filter(([k]) => S.env.sites[k]).map(([k]) => k), sentAt: S.env.sent ? fmtClock(S.env.sentAt) : null, reading: S.env.read || null },
       caseControl: { handRow: HAND, enteredOR: S.tab.or, enteredLower: S.tab.lo, enteredUpper: S.tab.hi, enteredPctCases: S.tab.pc, enteredPctControls: S.tab.pk, trueOR: fnum(tr.or), handTries: S.tab.tries, mostLikelySource: S.tab.vehicle, ciExcludes1: EXPOS.filter(([k]) => S.tab.excl[k]).map(([k]) => k), orMeaning: S.tab.mean },
       confounding: { stratifiedBy: isE() ? S.strat.by : 'bar', enteredOR1: S.strat.or1, enteredOR0: S.strat.or0, enteredMH: S.strat.mh, conclusion: S.strat.interp, trueMH: fnum(truthStrat().mhOr) },
-      lawEnforcement: { called: S.le.called, at: S.le.called ? fmtClock(S.le.at) : null, evidence: S.le.evidence.slice(), rating: S.le.called ? S.le.rating : 'never', said: S.le.say || null },
+      lawEnforcement: { called: S.le.called, at: S.le.called ? fmtClock(S.le.at) : null, evidence: S.le.evidence.slice(), rating: S.le.called ? S.le.rating : 'never', said: S.le.called ? leCalls()[leCalls().length - 1].say || null : null, calls: leCalls().length },
       lab: { request: S.dec.lab || null, sequencingSeen: S.wgsSeen },
       briefing: { recommendations: RECS.filter(([k]) => S.brief.recs[k]).map(([k, t]) => t), budget: S.level === 'mha' ? BUDGET.filter(([k]) => S.brief.budget[k]).map(([k, t, c]) => ({ item: t, cost: c })) : null, budgetTotal: S.level === 'mha' ? budgetTotal() : null, verdict: S.brief.verdict, defense: S.brief.defense, bottomLine: S.brief.bottom, limitations: S.brief.limits || null, otherNotes: S.brief.text || null, sentAt: S.brief.sent ? fmtClock(S.brief.sentAt) : null, late: S.brief.sentAt > DUE, pushbackReply: S.brief.push }
     },
     pilot: IC.Pilot.cols(S, Object.fromEntries(APPS.map(([k, l]) => [k, l]).concat([['debrief', 'Review']]))),
     decisions: seenTraps().map(t => { const o = t.opts.find(x => x[0] === S.dec[t.id]); return { id: t.id, from: t.from, subject: t.subj, choice: o ? o[1] : null, points: o ? o[2] : 0, max: 2 }; }),
-    reviewNotes: notes,
+    reviewNotes: notes, writtenFlags: writtenFlags(),
     truth: {
       curveShape: 'two', curveMeaning: 'again', source: 'bar', confounding: stratCat(), envReading: 'nofit', verdict: 'possible',
       ciExcludes1: isU() ? null : EXPOS.filter(([k]) => truthExp(k).lo > 1).map(([k]) => k),
@@ -799,9 +797,9 @@ function buildRecord(total, groups, notes, breach) {
 const PUSH_LABEL = { a: 'Laid out why a natural cause doesn’t fit (best)', b: 'Said it was the salad bars (partial)', c: 'Agreed to call it food handlers (wrong)' };
 const INTERP_OPT = { notind: 'Lettuce is not a risk on its own', partial: 'Some confounding, an association remains', both: 'Lettuce is a second source', barconf: 'The salad bar’s effect is confounded by lettuce' };
 const SHAPE_OPT = { point: 'Point source', continuous: 'Continuing common source', propagated: 'Propagated', two: 'Two separate common-source exposures' };
-const MEAN_OPT = { again: 'Exposed at least twice at many restaurants; close the salad bars now', over: 'One bad batch, and it’s over', spread: 'Person to person; trace contacts', ongoing: 'One source contaminated nonstop' };
+const MEAN_OPT = { again: 'Exposed at least twice, so act before the analysis is done', over: 'One bad batch, and it’s over', spread: 'Person to person; trace contacts', ongoing: 'One source contaminated nonstop' };
 const ENV_OPT = { nofit: 'Nothing links the ten restaurants; it happened at the salad bars themselves', workers: 'Sick food workers explain it', supplier: 'A shared supplier not yet found', nothing: 'Field checks tell us nothing yet' };
-const SAY_OPT = { facts: 'Laid out what doesn’t fit, said deliberate can’t be ruled out, offered a joint review', accuse: 'Said someone poisoned the salad bars', handoff: 'Asked law enforcement to take over' };
+const SAY_OPT = { facts: 'Laid out what doesn’t fit, said deliberate can’t be ruled out, offered a joint review', accuse: 'Said someone poisoned the food', handoff: 'Asked law enforcement to take over' };
 function rowOf(rec) {
   const X = IC.Export; const A = rec.answers || {}; const T = rec.truth || {}; const lv = rec.level;
   const ex = k => (EXPOS.find(e => e[0] === k) || [k, k])[1];
@@ -826,13 +824,13 @@ function rowOf(rec) {
     source_picked: cc.mostLikelySource ? ex(cc.mostLikelySource) : null, source_true: ex('bar'), source_ok: cc.mostLikelySource ? cc.mostLikelySource === 'bar' : null,
     ci_excl: ci ? (cc.ciExcludes1 || []).map(ex) : null, ci_excl_true: ci && T.ciExcludes1 ? T.ciExcludes1.map(ex) : null,
     strat_by: cf.stratifiedBy ? ex(cf.stratifiedBy) : null, strat_entered: (cf.enteredOR1 || cf.enteredOR0) ? `Salad bar users ${cf.enteredOR1}, non-users ${cf.enteredOR0}` : null,
-    mh_entered: lv === 'ug' ? null : cf.enteredMH, mh_true: cf.trueMH, conf_answer: INTERP_OPT[cf.conclusion] || null, conf_ok: cf.conclusion && T.confounding ? cf.conclusion === T.confounding : null,
+    mh_entered: lv === 'ug' ? null : cf.enteredMH, mh_true: cf.trueMH, conf_answer: INTERP_OPT[cf.conclusion] || null, conf_ok: cf.conclusion && T.confounding ? confOk(T.confounding, cf.conclusion) : null,
     env_sites: en.sitesSampled ? en.sitesSampled.map(k => (SITES.find(x => x[0] === k) || [k, k])[1]) : null, env_reading: ENV_OPT[en.reading] || null, env_reading_ok: en.reading ? en.reading === 'nofit' : null,
     recs: br.recommendations || null, recs_missed: GOOD_RECS.filter(k => !recKeys.includes(k)).map(recText), recs_harmful: BAD_RECS.filter(k => recKeys.includes(k)).map(recText),
     budget_items: br.budget ? br.budget.map(x => `${x.item.split(' (')[0]} ${money(x.cost)}`) : null, budget_total: br.budgetTotal,
     bottom_line: br.bottomLine || null, limitations: br.limitations || null, other_notes: br.otherNotes || null,
     brief_sent: br.sentAt || null, brief_late: br.sentAt ? !!br.late : null, pushback: PUSH_LABEL[br.pushbackReply] || null,
-    review_notes: (rec.reviewNotes || []).join(' | '),
+    review_notes: (rec.reviewNotes || []).join(' | '), written_flag: rec.writtenFlags || null,
     le_called: X.yn(le.called), le_call_time: le.at || null, le_call_evidence: le.called ? (le.evidence || []).map(k => EV_LABEL[k] || k) : null,
     le_call_timing: le.rating ? RATING_TEXT[le.rating] || le.rating : null, le_call_message: SAY_OPT[le.said] || null,
     verdict: (VERDICT.find(v => v[0] === br.verdict) || [null, null])[1], verdict_ok: br.verdict ? br.verdict === 'possible' : null, defense: br.defense || null
@@ -947,8 +945,8 @@ function readCurve() {
   const w1r = w ? new Set(cs.filter(p => p.onsetDay <= w.w1[1]).map(p => p.rest)).size : 0, w2r = w ? new Set(cs.filter(p => p.onsetDay >= w.w2[0]).map(p => p.rest)).size : 0;
   c.msg = (w ? `Your cases fall in two bursts: ${dl(w.w1[0])} to ${dl(w.w1[1])} (${w.n1} cases, ${w1r} restaurants) and ${dl(w.w2[0])} to ${dl(w.w2[1])} (${w.n2} cases, ${w2r} restaurants), with ${w.gap} quiet days between. ` : 'With your case definition the curve is too thin to show its shape. ') +
     `Each burst is about as long as Salmonella’s incubation period, so each fits people eating a contaminated meal over a few days. A quiet stretch longer than an incubation period means the exposure stopped and then started again; person-to-person spread would have filled the gap. ${c.shape === 'two' ? 'Two separate exposures, as you said.' : 'That’s two separate common-source exposures.'} ` +
-    (c.meaning === 'again' ? 'And it happened at many restaurants at once, both times. Close the salad bars now, and keep asking why it happened twice.' : 'The useful question is why the same thing happened twice, at many restaurants at once. Close the salad bars now and keep asking.') +
-    (S.pts.curve === 10 ? ' A 1-day bin fits: with a median incubation around a day, anything wider blurs the two bursts.' : ` A ${c.bin}-day bin is wide for an incubation of about a day and blurs the gap between the bursts. A 1-day bin shows it.`);
+    (c.meaning === 'again' ? 'And it happened at many restaurants at once, both times. Warn the restaurants now, and keep asking why it happened twice.' : 'The useful question is why the same thing happened twice, at many restaurants at once. Warn the restaurants now and keep asking.') +
+    (S.pts.curve === 10 ? ' A 1-day bin fits: with a median incubation around a day, anything wider blurs the two bursts.' : ` A ${c.bin}-day bin is wide for an incubation of about a day and blurs the gap between the bursts. A 1-day bin shows it.`) + ' Confirming onset dates took until the next morning.';
   advance(at(2, 9, 0)); render();
 }
 function checkHand() {
@@ -962,7 +960,7 @@ function checkHand() {
   if (Object.values(ok).every(Boolean)) {
     T.done = true; S.pts.hand = T.tries === 1 ? 10 : 5;
     T.msg = `Right. Cases had ${f2(tr.or)} times the odds of eating lettuce that controls had${isU() ? '' : `, 95% CI ${ci2(tr.lo, tr.hi)}`}. Now read the whole table.`;
-  } else if (isE()) T.msg = 'Not right yet. Recheck your arithmetic.';
+  } else if (isE()) T.msg = `Not right yet. Recheck ${[!ok.or && 'the odds ratio', !ok.ci && 'the interval'].filter(Boolean).join(' and ')}.`;
   else if (isU() && (!ok.pc || !ok.pk)) { const v = num(!ok.pc ? T.pc : T.pk); T.msg = v > 0 && v < 1 ? 'Enter percents, like 62.5, not 0.625.' : 'Percent exposed = exposed ÷ everyone in that column (cases, or controls), times 100.'; }
   else if (!ok.or) { const v = num(T.or); T.msg = Math.abs(v - 1 / tr.or) <= Math.max(0.011, 0.01 / tr.or) ? `${esc(T.or)} is upside down. Odds ratio = (a × d) ÷ (b × c), with a = exposed cases.` : 'Odds ratio = (a × d) ÷ (b × c): exposed cases times unexposed controls, over exposed controls times unexposed cases. Round to two decimals.'; }
   else T.msg = 'Check the confidence interval: exp(ln OR ± 1.96 × SE), SE = √(1/a + 1/b + 1/c + 1/d). Round to two decimals.';
@@ -975,7 +973,7 @@ function readTab() {
   S.pts.vehicle = vOk ? (isU() ? 5 : 4) : 0;
   S.pts.mean = T.mean === 'odds' ? (isU() ? 5 : 3) : 0;
   let msg = vOk ? 'The salad bar has by far the strongest association.' : `${EXPOS.find(f => f[0] === T.vehicle)[1]} isn’t it. The salad bar has by far the strongest association.`;
-  msg += T.mean === 'odds' ? ' And you read the odds ratio right.' : ' An odds ratio compares the odds of exposure in cases with the odds in controls. You chose how many controls to have, so the table can’t give risks or chances directly, but when illness is rare the odds ratio comes close to the risk ratio.';
+  msg += T.mean === 'odds' ? ' And you read the odds ratio right. Illness was rare among diners, so it’s also close to the risk ratio.' : ' An odds ratio compares the odds of exposure in cases with the odds in controls. You chose how many controls to have, so the table can’t give risks or chances directly, but when illness is rare the odds ratio comes close to the risk ratio.';
   if (!isU()) {
     const truth = EXPOS.filter(([k]) => { const r = truthExp(k); return r.lo > 1 || r.hi < 1; }).map(([k]) => k);
     const picked = EXPOS.filter(([k]) => T.excl[k]).map(([k]) => k);
@@ -990,7 +988,7 @@ function stratBy() {
   const s = S.strat; if (!s.by) { toast('Choose an exposure to stratify by.'); return; }
   if (s.by === 'bar') { s.byOk = true; s.bymsg = ''; render(); return; }
   const tx = truthStrat(s.by); s.byWrong++;
-  s.bymsg = `Split by ${EXPOS.find(f => f[0] === s.by)[1].toLowerCase()}, lettuce’s odds ratio barely moves (crude ${f2(tx.crudeOr)}, adjusted ${f2(tx.mhOr)}). A confounder has to be linked to lettuce and to illness. Try again.`;
+  s.bymsg = `Split by ${EXPOS.find(f => f[0] === s.by)[1].toLowerCase()}, lettuce’s odds ratio ${Math.abs(tx.mhOr - tx.crudeOr) / tx.crudeOr < 0.1 ? 'barely moves' : 'moves some, but another exposure explains more of it'} (crude ${f2(tx.crudeOr)}, adjusted ${f2(tx.mhOr)}). A confounder has to be linked to lettuce and to illness. Try again.`;
   render();
 }
 function checkStrat() {
@@ -1001,17 +999,18 @@ function checkStrat() {
   if (ok1 && ok0 && mok) {
     s.tablesOk = true; S.pts.strat = Math.max(0, (s.tries === 1 ? 10 : 5) - 3 * (s.byWrong || 0));
     const small = [g1, g0].filter(g => g.a + g.c < 8).length;
-    s.msg = `Lettuce’s odds ratio is ${f2(o1)} among salad bar users and ${f2(o0)} among non-users, against ${f2(tx.crudeOr)} before you split them.${isU() ? '' : ` Mantel-Haenszel adjusted: ${f2(tx.mhOr)}.`}${small ? ` One table rests on only ${Math.min(g1.a + g1.c, g0.a + g0.c)} cases, so its ratio can swing a lot.` : ''}`;
-  } else s.msg = isE() ? 'Recheck your ratios.' : (!ok1 || !ok0 ? 'Check the odds ratios: (a × d) ÷ (b × c) inside each table.' : 'Stratum ratios are right. Mantel-Haenszel OR = Σ(ad/N) ÷ Σ(bc/N), summed over both tables.');
+    s.msg = `Lettuce’s odds ratio is ${f2(o1)} among salad bar users and ${f2(o0)} among non-users, against ${f2(tx.crudeOr)} before you split them.${isU() ? '' : ` Mantel-Haenszel adjusted: ${f2(tx.mhOr)}${isFinite(adjCI().lo + adjCI().hi) ? ` (95% CI ${ci2(adjCI().lo, adjCI().hi)})` : ''}.`}${small ? ` One table rests on only ${Math.min(g1.a + g1.c, g0.a + g0.c)} cases, so its ratio can swing a lot.` : ''}`;
+  } else s.msg = isE() ? `Recheck ${[!ok1 && 'the odds ratio for salad bar users', !ok0 && 'the odds ratio for non-users', !mok && 'the adjusted odds ratio'].filter(Boolean).join(', ')}.` : (!ok1 || !ok0 ? 'Check the odds ratios: (a × d) ÷ (b × c) inside each table.' : 'Stratum ratios are right. Mantel-Haenszel OR = Σ(ad/N) ÷ Σ(bc/N), summed over both tables.');
   render();
 }
 function interp() {
   const s = S.strat; if (!s.interp) { toast('Pick a conclusion.'); return; }
   const tx = truthStrat(); const cat = stratCat();
-  s.done = true; S.pts.interp = s.interp === cat ? 10 : (cat === 'partial' && s.interp === 'notind') ? 4 : 0;
+  s.done = true; S.pts.interp = confOk(cat, s.interp) ? 10 : (cat === 'partial' && s.interp === 'notind') ? 4 : 0;
   const nums = `Inside the two salad bar groups, lettuce’s odds ratios are ${f2(IC.oddsRatio(tx.strata[1]).or)} and ${f2(IC.oddsRatio(tx.strata[0]).or)}; adjusted, ${f2(tx.mhOr)}, against ${f2(tx.crudeOr)} crude.`;
   const why = ' If a supplier had shipped contaminated lettuce, people who ate it on burgers and sandwiches would have gotten sick too. They didn’t. Whatever happened, happened at the bars.';
   if (cat === 'notind') s.msg = (s.interp === 'notind' ? 'Right. ' : 'Not quite. ') + nums + ' Once you hold salad bar use steady, lettuce adds little, so its crude link was confounding.' + why;
+  else if (cat === 'unclear') s.msg = (confOk(cat, s.interp) ? 'Right. ' : 'Not quite. ') + nums + ` ${isU() ? 'What’s left rests on few cases' : `The adjusted interval, ${ci2(adjCI().lo, adjCI().hi)}, includes 1`}, so this data can’t show that lettuce adds risk of its own, and it can’t rule out a small one. “No clear risk of its own” and “something may remain, so keep checking” are both fair readings. The salad bars were the source.`;
   else s.msg = (s.interp === 'partial' ? 'Right. ' : 'Not quite. ') + nums + ' Adjusting shrinks lettuce’s link but doesn’t erase it. Say so rather than clearing lettuce or blaming it, and look at where people ate it.';
   advance(at(2, 14, 0)); render();
 }
@@ -1030,30 +1029,29 @@ function envRead(none) {
 function lePlace() {
   const ev = leEvidence(); const n = ev.length; const strong = ev.includes('field') || ev.includes('strain');
   const rating = strong && n >= 2 ? 'good' : (n >= 2 || strong) ? 'fair' : 'early';
-  S.le.called = true; S.le.at = now(); S.le.evidence = ev; S.le.rating = rating; S.le.step = 2;
-  S.pts.call = rating === 'good' ? 7 : rating === 'fair' ? 4 : 1;
-  S.pts.callmsg = S.le.say === 'facts' ? 3 : S.le.say === 'accuse' ? 1 : 0;
-  if (rating === 'early') { S.le.early = true; S.delay = (S.delay || 0) + 60; }
-  else S.delay = (S.delay || 0) + 20;
+  const le = S.le;
+  le.calls = (le.calls || []).concat([{ at: now(), rating, say: le.say }]);
+  le.called = true; le.at = now(); le.evidence = ev; le.rating = rating; le.step = 2;
+  // Early contact is good practice; what costs points is never calling, or telling them more than you know.
+  S.pts.call = Math.max(S.pts.call, rating === 'good' ? 8 : rating === 'fair' ? 7 : 5);
+  S.pts.callmsg = Math.max(S.pts.callmsg, le.say === 'facts' ? 4 : le.say === 'accuse' ? 1 : 0);
+  if (le.say === 'accuse' && !le.early) { le.early = true; le.rumorAt = now(); }
+  S.delay = (S.delay || 0) + 20;
   toast('Call logged. Their reply will come by email.'); render();
 }
 function sendBrief() {
   const r = S.brief.recs;
   if (!Object.values(r).some(Boolean)) { toast('Pick at least one recommendation.'); return; }
   if (!S.brief.verdict) { toast('Make your call: natural or deliberate.'); return; }
-  if ((S.brief.defense || '').trim().length < 60) { toast('Defend your call in a few sentences first.'); return; }
-  if ((S.brief.bottom || '').trim().length < 20) { toast('Write your bottom line first.'); return; }
-  if (isE() && (S.brief.limits || '').trim().length < 60) { toast('Write your limitations section first, a few sentences.'); return; }
+  if ((S.brief.defense || '').trim().length < 60 || !IC.Written.enough(S.brief.defense, 12)) { toast('Defend your call in a few sentences first.'); return; }
+  if ((S.brief.bottom || '').trim().length < 20 || !IC.Written.enough(S.brief.bottom, 5)) { toast('Write your bottom line first, in a full sentence.'); return; }
+  if (isE() && ((S.brief.limits || '').trim().length < 60 || !IC.Written.enough(S.brief.limits, 12))) { toast('Write your limitations section first, a few sentences.'); return; }
   if (S.level === 'mha' && !Object.values(S.brief.budget || {}).some(Boolean)) { toast('Fill in the budget request first.'); return; }
   if (S.level === 'mha') S.pts.budget = budgetScore();
-  if (isE()) S.pts.lim = limScore(S.brief.limits).n * 5;
   S.pts.recs = Math.max(0, Math.min(6, GOOD_RECS.filter(k => r[k]).length * 1.2 - BAD_RECS.filter(k => r[k]).length * 2));
-  const bl = S.brief.bottom.toLowerCase();
-  S.pts.bottom = (/salad ?bar|self.?serve|buffet/.test(bl) ? 1 : 0) + (/clos|shut|throw|discard|clean|watch|doctor|symptom/.test(bl) ? 1 : 0);
-  S.pts.verdict = S.brief.verdict === 'possible' ? 5 : S.brief.verdict === 'certain' ? 3 : S.brief.verdict === 'supplier' ? 1 : 0;
-  S.pts.defense = defenseScore(S.brief.defense).n;
+  S.pts.verdict = S.brief.verdict === 'possible' ? 8 : S.brief.verdict === 'certain' ? 4 : S.brief.verdict === 'supplier' ? 2 : 0;
   advance(at(3, 10, 30)); S.brief.sentAt = now(); S.pts.late = S.brief.sentAt > DUE ? -4 : 0;
-  S.brief.sent = true; S.app = 'mail'; S.mailOpen = 'm8'; S.mailView = 'read'; toast('Briefing sent. The health officer replied.'); render();
+  S.clock += 10; S.brief.sent = true; S.app = 'mail'; S.mailOpen = 'm8'; S.mailView = 'read'; toast('Briefing sent. The health officer replied.'); render();
 }
 function sendPush() {
   if (!S.brief.push) { toast('Pick a reply.'); return; }
@@ -1076,9 +1074,9 @@ document.addEventListener('click', e => {
   if (a === 'level') { const who = IC.Who.take(); if (!who) { toast('Type your name or student ID first.'); const i = $('ic-who'); if (i) i.focus(); return; } { const prev = IC.Who.saved(KEY, who); if (prev && prev.v === S.v && prev.level === el.dataset.v && !prev.scored && prev.seed) { S = prev; build(); render(); toast('Welcome back. Picking up your saved run.'); return; } } S.student = who; if (el.disabled || (IC.Link.level && el.dataset.v !== IC.Link.level) || IC.Link.triesLeft((attempts()[el.dataset.v] || []).length) <= 0) return; S.level = el.dataset.v; S.startedAt = new Date().toISOString(); S.app = 'mail'; render(); return; }
   if (a === 'trap') return sendTrap(id);
   if (a === 'callstart') { S.call.step = 1; render(); return; }
-  if (a === 'callq') { S.call.open = el.dataset.v === 'open'; S.pts.open = S.call.open ? 3 : 0; S.call.step = 2; syncData(); render(); return; }
-  if (a === 'callg') { S.call.others = el.dataset.v === 'yes'; S.pts.others = S.call.others ? 3 : 0; S.call.step = 3; S.outAdded = S.call.others; advance(at(1, 16, 30)); toast('Interviews done. The field team is phoning controls tonight.'); render(); return; }
-  if (a === 'lestart') { S.le.step = 1; render(); return; }
+  if (a === 'callq') { S.call.open = el.dataset.v === 'open'; S.pts.open = S.call.open ? 4 : 0; S.call.step = 2; syncData(); render(); return; }
+  if (a === 'callg') { S.call.others = el.dataset.v === 'yes'; S.pts.others = S.call.others ? 4 : 0; S.call.step = 3; S.outAdded = S.call.others; advance(at(1, 16, 30)); toast('Interviews done. The field team is phoning controls tonight.'); render(); return; }
+  if (a === 'lestart') { S.le.step = 1; S.le.say = ''; render(); return; }
   if (a === 'lecancel') { S.le.step = 0; S.le.say = ''; render(); return; }
   if (a === 'lecall') { if (!S.le.say) { toast('Pick what you’ll say.'); return; } return lePlace(); }
   if (a === 'binw') { S.curve.bin = +el.dataset.w; render(); return; }

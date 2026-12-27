@@ -19,7 +19,7 @@ function answerTraps(g, pick, log) {
       g.act('mail', { id });
       const radios = g.qa('input[data-trap]'); if (!radios.length) continue;
       const tid = radios[0].dataset.trap;
-      const want = pick[tid]; const r = radios.find(x => x.value === want) || radios[0];
+      const want = pick[tid]; if (want === null) continue; const r = radios.find(x => x.value === want) || radios[0];
       g.check(r); g.act('trap', { id: tid }); answered++;
       if (log) log.push(`${tid}: ${r.value}`);
     }

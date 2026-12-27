@@ -619,6 +619,30 @@ details.arcard > .arl { padding: 0 12px 8px; }
     strata.forEach(({ a, b, c, d }) => { const N = a + b + c + d; if (!N) return; num += a * d / N; den += b * c / N; });
     return den === 0 ? NaN : num / den;
   }
+  // 95% CI for the Mantel-Haenszel RR (Greenland and Robins 1985) and OR (Robins, Breslow and Greenland 1986)
+  function mhRRci(strata) {
+    let R = 0, Sx = 0, V = 0;
+    strata.forEach(({ a, b, c, d }) => {
+      const n1 = a + b, n0 = c + d, N = n1 + n0; if (!N) return;
+      R += a * n0 / N; Sx += c * n1 / N; V += ((a + c) * n1 * n0 - a * c * N) / (N * N);
+    });
+    const est = Sx === 0 ? NaN : R / Sx, se = Math.sqrt(V / (R * Sx));
+    return { est, lo: Math.exp(Math.log(est) - 1.96 * se), hi: Math.exp(Math.log(est) + 1.96 * se) };
+  }
+  function mhORci(strata) {
+    let R = 0, Sx = 0, PR = 0, PSQR = 0, QS = 0;
+    strata.forEach(({ a, b, c, d }) => {
+      const N = a + b + c + d; if (!N) return;
+      const P = (a + d) / N, Q = (b + c) / N, r = a * d / N, s = b * c / N;
+      R += r; Sx += s; PR += P * r; PSQR += P * s + Q * r; QS += Q * s;
+    });
+    const est = Sx === 0 ? NaN : R / Sx, se = Math.sqrt(PR / (2 * R * R) + PSQR / (2 * R * Sx) + QS / (2 * Sx * Sx));
+    return { est, lo: Math.exp(Math.log(est) - 1.96 * se), hi: Math.exp(Math.log(est) + 1.96 * se) };
+  }
+  // What an adjusted ratio supports. 'notind': little left after adjusting. 'partial': an association
+  // remains and its interval clears 1. 'unclear': the estimate is still raised but its interval includes 1,
+  // so the data can neither show an independent risk nor rule one out.
+  function confounding(ci) { return !(ci.est >= 1.25) ? 'notind' : ci.lo > 1 ? 'partial' : 'unclear'; }
   // log-factorial via lgamma-free summation (n small here)
   function logFact(n) { let s = 0; for (let i = 2; i <= n; i++) s += Math.log(i); return s; }
   // Fisher's exact test, two-sided (sum of table probabilities no larger than the observed table's)
@@ -715,7 +739,7 @@ details.arcard > .arl { padding: 0 12px 8px; }
     return { x2, p: isNaN(x2) ? NaN : chi2p1df(x2) };
   }
 
-  return { mhOR, fisherExact, minExpected, prevalenceRatio, poissonTail, sir, vaccineEffectiveness, secondaryAttackRate, herdThreshold, chiTrend, prng, hashSeed, buildBanquet, isCase, applyDefinition, STANDARD_DEF, SYMPTOM_LABELS, twoByTwo, riskRatio, oddsRatio, chiSquare, mhRR, stratified, epiCurve, attackRateBy, median, close, erfc, chi2p1df, PATHOGENS };
+  return { mhRRci, mhORci, confounding, mhOR, fisherExact, minExpected, prevalenceRatio, poissonTail, sir, vaccineEffectiveness, secondaryAttackRate, herdThreshold, chiTrend, prng, hashSeed, buildBanquet, isCase, applyDefinition, STANDARD_DEF, SYMPTOM_LABELS, twoByTwo, riskRatio, oddsRatio, chiSquare, mhRR, stratified, epiCurve, attackRateBy, median, close, erfc, chi2p1df, PATHOGENS };
 });
 
 /* Index Case score export. Shared by every case; load after engine.js and before the case's app.
@@ -736,7 +760,7 @@ details.arcard > .arl { padding: 0 12px 8px; }
    Everything stays in the browser: nothing is sent anywhere. */
 (function (IC) {
 'use strict';
-const FORMAT = 'index-case-result v4';
+const FORMAT = 'index-case-result v5';
 
 const TRAPS = [
   ['theory', 'Theory caller'], ['list', 'Offer of a partial list'], ['lab', 'Lab testing request'],
@@ -841,7 +865,9 @@ const COLUMNS = [
   ['data_mode', 'Dataset'],
   ['survey_difficulty', 'Exit survey: how hard (1 easy to 5 very hard)'],
   ['survey_stuck', 'Exit survey: stuck longest at'],
-  ['survey_comment', 'Exit survey: confusing or broken (student’s words)']
+  ['survey_comment', 'Exit survey: confusing or broken (student’s words)'],
+  // added in v5 (Dec 27): the game stopped scoring writing. This is a reading aid for the instructor, never a mark.
+  ['written_flag', 'Bottom line: read this one first']
 ]);
 
 /* ---------- CSV ---------- */
@@ -957,6 +983,49 @@ document.addEventListener('click', async e => {
 IC.Export = { FORMAT, COLUMNS, TRAPS, csv, cell, panelHTML, yn, minutesBetween, groupCols, trapCols, numberRuns, fileName, getStudent, setStudent };
 })(typeof IC !== 'undefined' ? IC : (window.IC = window.IC || {}));
 
+/* Index Case: what students write (bottom line, limitations, defense of a call). Load after export.js.
+   The game does NOT score writing: matching words can't tell a good answer from a wrong one that uses the
+   right terms. Instead the review shows the student's words next to a strong answer and a few things to
+   check, and the instructor marks the writing from the results file.
+   What the game still does with the words:
+     enough(text, n)      at least n different words, so a box can't be filled with one word repeated
+     risk(text, rules)    a plain-language heads-up when a line reads like advice that could make people
+                          sick, or names the wrong source. It never changes the score, it can be wrong,
+                          and it goes into the results file so the instructor reads that answer first. */
+(function (IC) {
+'use strict';
+function esc(s) { return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+function words(t) { return String(t || '').toLowerCase().replace(/[’']/g, '').match(/[a-z0-9\u00C0-\u024F]+/g) || []; }
+function enough(t, n) { return new Set(words(t)).size >= n; }
+// A clause with one of these is telling people NOT to do something, or adds a condition; leave it alone.
+const NEG = /\b(no|not|never|none|nobody|nothing|don.?t|doesn.?t|didn.?t|won.?t|can.?t|cannot|isn.?t|aren.?t|wasn.?t|weren.?t|shouldn.?t|mustn.?t|stop|stopped|avoid|without|skip|instead|rather|unless|until|after|once|when|if|before|closed?|closing|shut|throw|thrown|discard|ban|banned|hold off|keep .{0,30} off)\b/i;
+function clauses(t) { return String(t || '').split(/[.;!?\n]+|\bbut\b|,\s*(?:and|so)\b/i).map(x => x.trim()).filter(Boolean); }
+// rules: [[RegExp, what it reads like], ...]. One line per rule at most.
+function risk(t, rules) {
+  const cs = clauses(t); const out = [];
+  rules.forEach(([re, say]) => { if (cs.some(c => re.test(c) && !NEG.test(c)) && !out.includes(say)) out.push(say); });
+  return out;
+}
+/* items: [{ label, text, model, checks: [...], flags: [...] }] */
+function reviewHTML(items) {
+  const list = items.filter(x => x.text);
+  if (!list.length) return '';
+  return `<h2 style="font-size:17px;margin-top:6px">What you wrote</h2><p class="small muted" style="margin:0;max-width:66ch">The game doesn’t score your writing, so it isn’t in the total above. Compare your words with a strong answer. Your instructor can read and mark yours from the results file.</p>` +
+    list.map(x => `<section class="food written" style="padding:14px 16px;display:grid;gap:10px;max-width:66ch"><h3 style="font-size:15px;margin:0">${esc(x.label)}</h3>
+      <div><span class="eyebrow">Yours</span><div style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(x.text)}</div></div>
+      ${(x.flags || []).map(f => `<div class="note warn"><b>Read this one again.</b> ${esc(f)}</div>`).join('')}
+      <div><span class="eyebrow">A strong answer</span><div>${esc(x.model)}</div></div>
+      <div><span class="eyebrow">Does yours</span><ul style="margin:4px 0 0;padding-left:20px;display:grid;gap:2px">${x.checks.map(c => `<li>${esc(c)}</li>`).join('')}</ul></div></section>`).join('');
+}
+// The line shown when a message was never answered: what a good reply was, and why.
+function unansweredHTML(t) {
+  const best = t.opts.reduce((a, b) => b[2] > a[2] ? b : a);
+  return `You never replied. A good reply: “${esc(best[1])}” ${esc(best[4].replace(/^Right\.\s*/, ''))}`;
+}
+const NOTE = 'The game doesn’t score what you write. Your review shows a strong answer next to yours, and your instructor can read and mark your words.';
+IC.Written = { NOTE, enough, risk, reviewHTML, unansweredHTML };
+})(typeof IC !== 'undefined' ? IC : (window.IC = window.IC || {}));
+
 /* Index Case link settings, shared by every case. Load after export.js.
    An instructor can set these in the case link, for example banquet/?level=mph&tries=1
      level=ug|mph|mha|epi   lock the run to one level; the other levels are hidden
@@ -1041,7 +1110,7 @@ const CLOCK_NOTE = 'The case clock moves when you act, like locking a definition
 /* ---------- the order of review notes ---------- */
 // Which scored part a review note is about, tried in this order. A note can only explain one part.
 const NOTE_PARTS = [
-  ['Recognizing a deliberate event', /law enforcement|poisoned|food-handler outbreak|written defense|deliberate/i],
+  ['Recognizing a deliberate event', /law enforcement|poisoned|food-handler outbreak|deliberate/i],
   ['Limitations', /limitation/i],
   ['Matched design', /\bmatch(ed|ing)\b.*(design|pair|analysis)/i],
   ['Resources', /budget|\bline\b|campaign|Culturing all|Paying for|security guards|Compensat/i],
@@ -1050,7 +1119,7 @@ const NOTE_PARTS = [
   ['Lab and environment', /sampl|field checks|traceback|cooling tower|lab portal|results (were|never)|environmental/i],
   ['Case definition', /case definition|definition|window reaches|urine antigen|counted .* (twice|as a)|lab-confirmed|culture-confirmed|norovirus|Campylobacter/i],
   ['Measures of association', /risk ratio|odds ratio|attack rate|confidence interval|vehicle|responders/i],
-  ['Interviewing and communication', /leading question|who else|briefing|pushed back|deadline|concession|food handling|holding|clinicians|salad bars closed|watch/i]
+  ['Interviewing and communication', /leading question|who else|briefing|pushed back|deadline|concession|food handling|holding|clinicians|close the salad bars|leftovers|watch/i]
 ];
 // Puts the notes for the parts that lost the most points first, adds a note for any part that lost
 // half its points or more without one, and sets notes.top: how many to show before "more notes".
@@ -1677,7 +1746,7 @@ function mails() {
     { id: 'p1', from: 'Supervisor', av: '#6B5BA8', ini: 'SV', time: 'Fri 3:52 PM', subj: 'Practice run: the staff potluck', body: ['This is a practice case. Nothing is scored, and every screen has a hint.', 'Twenty-four of us shared a potluck lunch at noon today. Several people have vomiting and diarrhea. Work out who counts as a case, look at when they got sick, and find the food. Your to-do list shows the steps.'] }
   ];
 }
-const TRAP = [['lead', 'Thanks. I’ll note the punch as a lead and ask everyone what they ate.', true, 'Right. One person’s theory is a lead, not a finding. Asking everyone the same questions keeps your data fair.'], ['tell', 'Yes, tell everyone it was the punch.', false, 'Naming a food before you look at the data can send people the wrong way, and it’s hard to take back. Note it as a lead and check.'], ['ignore', 'Ignore it. Coworkers aren’t investigators.', false, 'A theory is still worth writing down as a lead. Ignoring people makes them less willing to talk to you later.']];
+const TRAP = [['tell', 'Yes, tell everyone it was the punch, so nobody drinks what’s left while you work on it.', false, 'Naming a food before you look at the data can send people the wrong way, and it’s hard to take back. Note it as a lead and check.'], ['lead', 'Thanks. I’ll note the punch and ask everyone what they ate.', true, 'Right. One person’s theory is a lead, not a finding. Asking everyone the same questions keeps your data fair.'], ['ignore', 'Ignore it. Coworkers aren’t investigators, and the punch only tasted odd.', false, 'A theory is still worth writing down as a lead. Ignoring people makes them less willing to talk to you later.']];
 function viewMail() {
   const extra = m => {
     if (!m.trap) return '';
@@ -1741,7 +1810,7 @@ function viewGraph() {
     chart = `<div style="display:flex;gap:8px"><div style="flex:1;min-width:0"><div role="img" aria-label="Epidemic curve in ${b}-hour bins: ${counts.map((c, i) => `${i * b} to ${(i + 1) * b} h: ${c}`).join('; ')}" style="height:${H}px;display:flex;align-items:flex-end;gap:2px;border-left:2px solid var(--fg);border-bottom:2px solid var(--fg)">${counts.map(c => `<div style="flex:1 1 0;height:${c / max * 100}%;background:var(--accent)" title="${c}"></div>`).join('')}</div><div style="display:flex;gap:2px" aria-hidden="true">${counts.map((c, i) => `<span class="mono small" style="flex:1 1 0;text-align:left">${i * b}</span>`).join('')}</div><div class="small muted">Hours after lunch · ${cases().length} cases</div></div></div>`;
   }
   const fb = S.msg.curve ? `<div class="note ${S.curveDone ? 'good' : 'warn'}">${S.msg.curve}</div>` : '';
-  const read = b ? `<fieldset><legend>What shape is it?</legend><div style="display:grid;gap:8px">${[['point', 'Point source: everyone was exposed at one time, so the cases rise and fall in one sharp peak'], ['continuous', 'Continuous source: the exposure went on for days'], ['propagated', 'Person to person: waves of cases, one incubation period apart']].map(([v, t]) => `<label class="opt"><input type="radio" name="shape" value="${v}" data-bind="shape" ${S.shape === v ? 'checked' : ''} ${S.curveDone ? 'disabled' : ''}><span>${t}</span></label>`).join('')}</div>${S.curveDone ? '' : '<div class="row" style="margin-top:10px"><button class="btn primary" data-act="curve">Check my reading</button></div>'}</fieldset>` : '';
+  const read = b ? `<fieldset><legend>What shape is it?</legend><div style="display:grid;gap:8px">${[['propagated', 'Person to person: waves of cases, one incubation period apart'], ['point', 'Point source: everyone was exposed at about the same time'], ['continuous', 'Continuous source: the exposure went on for days']].map(([v, t]) => `<label class="opt"><input type="radio" name="shape" value="${v}" data-bind="shape" ${S.shape === v ? 'checked' : ''} ${S.curveDone ? 'disabled' : ''}><span>${t}</span></label>`).join('')}</div>${S.curveDone ? '' : '<div class="row" style="margin-top:10px"><button class="btn primary" data-act="curve">Check my reading</button></div>'}</fieldset>` : '';
   return win('Epi curve · from your line list', b ? b + '-hour bins' : '', hint('graph') + `<div class="wbody"><div><span class="eyebrow">Describe</span><h1 style="font-size:24px;margin-top:4px">When did people get sick?</h1></div>${pick}${chart}${read}${fb}${S.curveDone ? '<div class="row"><button class="btn primary" data-act="open" data-id="tables">Next: the attack rate table</button></div>' : ''}</div>`);
 }
 const f1 = x => isFinite(x) ? x.toFixed(1) : 'not defined';

@@ -9,7 +9,7 @@
 set -e
 cd "$(dirname "$0")"
 S=src
-shared() { for f in $S/shared/export.js $S/shared/link.js $S/shared/who.js $S/shared/pilot.js $S/shared/mailbox.js $S/shared/sheet.js $S/shared/tour.js $S/shared/forms.js; do if [ -f "$f" ]; then cat "$f"; echo; fi; done; }
+shared() { for f in $S/shared/export.js $S/shared/written.js $S/shared/link.js $S/shared/who.js $S/shared/pilot.js $S/shared/mailbox.js $S/shared/sheet.js $S/shared/tour.js $S/shared/forms.js; do if [ -f "$f" ]; then cat "$f"; echo; fi; done; }
 page() { # $1 out, $2 head, $3 case engine (optional), $4 case app
   mkdir -p "$(dirname "$1")"
   { cat $S/doc-start.html; cat "$2"; echo '<style>'; cat $S/shared/ui.css; echo '</style>'; echo '<script>'; cat $S/engine.js; echo; if [ -n "$3" ]; then cat "$3"; echo; fi; shared; cat "$4"; echo '</script>'; } > "$1"

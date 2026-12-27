@@ -82,7 +82,7 @@ const CLOCK_NOTE = 'The case clock moves when you act, like locking a definition
 /* ---------- the order of review notes ---------- */
 // Which scored part a review note is about, tried in this order. A note can only explain one part.
 const NOTE_PARTS = [
-  ['Recognizing a deliberate event', /law enforcement|poisoned|food-handler outbreak|written defense|deliberate/i],
+  ['Recognizing a deliberate event', /law enforcement|poisoned|food-handler outbreak|deliberate/i],
   ['Limitations', /limitation/i],
   ['Matched design', /\bmatch(ed|ing)\b.*(design|pair|analysis)/i],
   ['Resources', /budget|\bline\b|campaign|Culturing all|Paying for|security guards|Compensat/i],
@@ -91,7 +91,7 @@ const NOTE_PARTS = [
   ['Lab and environment', /sampl|field checks|traceback|cooling tower|lab portal|results (were|never)|environmental/i],
   ['Case definition', /case definition|definition|window reaches|urine antigen|counted .* (twice|as a)|lab-confirmed|culture-confirmed|norovirus|Campylobacter/i],
   ['Measures of association', /risk ratio|odds ratio|attack rate|confidence interval|vehicle|responders/i],
-  ['Interviewing and communication', /leading question|who else|briefing|pushed back|deadline|concession|food handling|holding|clinicians|salad bars closed|watch/i]
+  ['Interviewing and communication', /leading question|who else|briefing|pushed back|deadline|concession|food handling|holding|clinicians|close the salad bars|leftovers|watch/i]
 ];
 // Puts the notes for the parts that lost the most points first, adds a note for any part that lost
 // half its points or more without one, and sets notes.top: how many to show before "more notes".

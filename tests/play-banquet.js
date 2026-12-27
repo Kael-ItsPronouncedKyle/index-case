@@ -26,7 +26,7 @@ function play(level, opts = {}) {
   g.act('lockdef'); assert(S().defApplied, 'definition locked');
   answerTraps(g, pick, log);
   // phone
-  g.act('open', { id: 'phone' }); g.act('callstart'); g.act('callq', { v: good ? 'open' : 'lead' });
+  g.act('open', { id: 'phone' }); g.act('callstart'); const askText = g.q('.asks').textContent; g.act('callq', { v: good ? 'open' : 'lead' });
   if (g.has('callg', { v: 'yes' })) g.act('callg', { v: good ? 'yes' : 'no' });
   answerTraps(g, pick, log);
   // epi curve: read the median from the line list
@@ -53,7 +53,7 @@ function play(level, opts = {}) {
   const [n1, a, n0, c] = intro.slice(1).map(Number);
   const r = rr(a, n1, c, n0); const k = katz(a, n1, c, n0);
   const f2 = x => x.toFixed(2);
-  const fill = (bind, v) => { const el = g.q(`[data-bind="${bind}"]`); if (el) g.type(el, v); };
+  const fill = (bind, v) => { const el = g.q(`[data-bind="${bind}"]`); if (el) g.type(el, opts.text && opts.text[bind] || v); };
   if (good) { fill('tab.ar1', (a / n1 * 100).toFixed(1)); fill('tab.ar0', (c / n0 * 100).toFixed(1)); fill('tab.rr', f2(r)); fill('tab.lo', f2(k.lo)); fill('tab.hi', f2(k.hi)); }
   else { fill('tab.ar1', (a / n1).toFixed(3)); fill('tab.ar0', (c / n0).toFixed(3)); fill('tab.rr', f2(1 / r)); fill('tab.lo', '0.5'); fill('tab.hi', '9'); }
   g.act('checkhand');
@@ -101,6 +101,6 @@ function play(level, opts = {}) {
   answerTraps(g, pick, log);
   g.act('mail', { id: 'm9' }); g.act('open', { id: 'debrief' });
   const score = S().result ? S().result.score : null;
-  return { g, score, log, S: S() };
+  return { g, score, log, askText, S: S() };
 }
 module.exports = { play };

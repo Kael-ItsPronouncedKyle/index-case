@@ -6,6 +6,8 @@ const PLAY = { banquet: require('./play-banquet').play, hotel: require('./play-h
 const instructorTest = require('./instructor-test');
 const N = +process.argv[2] || 2;
 const LEVELS = ['ug', 'mph', 'mha', 'epi'];
+const CULPRIT = { banquet: /potato/i, hotel: /\bspa\b|hot tub/i, mainstreet: /salad/i };
+const best = { n: 0, longest: 0, by: {} };
 const problems = []; const fail = m => { problems.push(m); console.log('FAIL', m); };
 const BAD_TEXT = /\b(NaN|undefined|Infinity|null)\b|\[object/;
 
@@ -19,7 +21,7 @@ function parseCSV(t) {
 }
 
 (async () => {
-  const headers = new Set(); const csvs = []; const seeds = new Set(); let runs = 0;
+  let flaggedCsv = null; const headers = new Set(); const csvs = []; const seeds = new Set(); let runs = 0;
   for (const kase of Object.keys(PLAY)) for (const lv of LEVELS) for (const profile of ['good', 'sloppy']) for (let i = 0; i < N; i++) {
     const tag = `${kase}/${lv}/${profile}#${i}`;
     let r;
@@ -29,6 +31,9 @@ function parseCSV(t) {
     if (g.errors.length) fail(`${tag}: script errors ${g.errors.slice(0, 2).join(' / ')}`);
     if (r.score == null) fail(`${tag}: no score`);
     if (profile === 'good' && r.score < 95) fail(`${tag}: a careful run scored only ${r.score}`);
+    if (profile === 'good') g.picks.forEach(p => { best.n++; if (p.longest) { best.longest++; best.by[kase + ':' + p.name] = (best.by[kase + ':' + p.name] || 0) + 1; } });
+    if (CULPRIT[kase].test(r.askText)) fail(`${tag}: the interview choices name the source: ${r.askText.slice(0, 160)}`);
+    if (!/What you wrote/.test(g.text()) || !/A strong answer/.test(g.text())) fail(`${tag}: no model answer next to the writing`);
     if (profile === 'sloppy' && r.score > 40) fail(`${tag}: a careless run scored ${r.score}`);
     // parts scored 0 are never folded away
     const zeros = g.qa('#win .skill').filter(x => /(^|\D)0\/20\s*$/.test(x.textContent.trim())).length;
@@ -59,6 +64,37 @@ function parseCSV(t) {
   const width = JSON.parse([...headers][0] || '[]').length;
   console.log(`${runs} playthroughs, ${seeds.size} different datasets, CSV ${width} columns`);
   if (seeds.size < runs * 0.9) fail(`datasets repeat: ${seeds.size} for ${runs} runs`);
+
+  // length shouldn't give the answer away: a careful student's picks are the longest choice less than half the time
+  const share = best.longest / best.n;
+  console.log(`the best answer was the longest choice ${Math.round(share * 100)}% of the time (${best.longest} of ${best.n})`, JSON.stringify(best.by));
+  if (share > 0.4) fail(`the best answer is the longest choice ${Math.round(share * 100)}% of the time`);
+
+  // writing is never scored: same dataset and choices, very different words, same score
+  const JUNK = { 'brief.bottom': 'Purple bicycles sing quietly under seven moons.', 'brief.limits': 'Purple bicycles sing quietly under seven moons while nine tired gardeners count blue spoons beside an old river.', 'brief.defense': 'Purple bicycles sing quietly under seven moons while nine tired gardeners count blue spoons beside an old river.' };
+  for (const kase of Object.keys(PLAY)) {
+    const a = PLAY[kase]('epi', { query: '?data=words' }), b = PLAY[kase]('epi', { query: '?data=words', text: JUNK });
+    if (a.score !== b.score) fail(`${kase}: writing changed the score, ${a.score} vs ${b.score}`);
+    a.g.close(); b.g.close();
+    // one repeated word doesn't get past the send button
+    let sent = true; try { PLAY[kase]('mph', { text: { 'brief.bottom': 'potato potato potato potato potato' } }).g.close(); } catch (e) { sent = false; }
+    if (sent) fail(`${kase}: one repeated word was accepted as a bottom line`);
+    // advice that could make people sick is flagged for the student and the instructor
+    const RISKY = { banquet: 'Serve the potato salad again on Saturday, it was safe.', hotel: 'The hot tub is safe to use again this weekend, enjoy it.', mainstreet: 'The salad bars are safe, so everyone can eat there tonight.' };
+    const c = PLAY[kase]('mph', { text: { 'brief.bottom': RISKY[kase] } });
+    if (!/Read this one again/.test(c.g.text())) fail(`${kase}: unsafe advice not flagged in the review`);
+    const cr = parseCSV(c.g.w.IC.Export.csv(c.g.w.ICExport.rows(), 'Flag Test')); if (!cr[1][cr[0].indexOf('Bottom line: read this one first')]) fail(`${kase}: unsafe advice not flagged in the results file`);
+    if (kase === 'banquet') flaggedCsv = c.g.w.IC.Export.csv(c.g.w.ICExport.rows(), 'Flag Test');
+    c.g.close();
+    // mail nobody answered teaches what a good reply was
+    const u = PLAY[kase]('mph', { pick: { reporter: null, list: null } });
+    if (!/You never replied\. A good reply/.test(u.g.text())) fail(`${kase}: unanswered mail shows no good reply`);
+    u.g.close();
+  }
+  // Main Street: a careful early call to law enforcement costs nothing once the student calls back with evidence
+  { const e = PLAY.mainstreet('mph', { earlyCall: true }); if (e.score < 95 || e.S.pts.call !== 8) fail(`mainstreet: an early, careful call scored ${e.score} with ${e.S.pts.call}/8 for the call`); if (/poisoned the food, and it got around/.test(e.g.text())) fail('mainstreet: early call blamed for a rumor'); e.g.close(); }
+  // Banquet: nobody on the line list falls ill after the case opens (Saturday 6 PM meal, Thursday 8:12 AM start)
+  { const g = open('banquet', ''); for (let i = 0; i < 300; i++) { const D = g.w.IC.buildBanquet('onset-' + i); const ps = Object.values(D).filter(Array.isArray).flat().filter(p => p && p.onset != null); const late = ps.find(p => p.onset > 110); if (!ps.length || late) { fail(`banquet: onset ${late && late.onset} h after the meal is later than the case start`); break; } } g.close(); }
 
   // link settings
   for (const kase of Object.keys(PLAY)) {
@@ -147,6 +183,16 @@ function parseCSV(t) {
     if (!/re-marked/.test(ig.text())) fail('re-marking left no flag');
     console.log('re-mark changed a score; first row before', before);
   }
+  // the limitations section isn't scored by the game; a mark adds it as its own part, and clearing the box removes it
+  const lims = () => ig.qa('#written .answer').find(a => /Limitations section/.test(a.textContent) && /leave it blank/.test(a.textContent) && /good/.test(a.textContent));
+  const la = lims();
+  if (!la) fail('no unscored limitations section on the instructor page');
+  else {
+    const who = la.querySelector('b').textContent; const scoreFor = () => Number([...ig.qa('#scores tbody tr')].find(tr => tr.textContent.includes(who)).querySelector('td.n b').textContent);
+    const was = scoreFor(); ig.type(la.querySelector('input[data-ov]'), '0'); const now0 = scoreFor(); if (!(now0 < was)) fail(`a 0 for limitations left the score at ${now0} (was ${was})`);
+    const again = ig.qa('#written .answer').find(a => a.textContent.includes(who) && /Limitations section/.test(a.textContent)); ig.type(again.querySelector('input[data-ov]'), ''); if (scoreFor() !== was) fail(`clearing the limitations mark left ${scoreFor()}, not ${was}`);
+  }
+  { const fl = await instructorTest([flaggedCsv]); if (!/Read this one first/.test(fl.g.q('#written').textContent) || !/Read the bottom line/.test(fl.g.q('#scores').textContent)) fail('instructor page doesn’t show the unsafe-advice flag'); fl.g.close(); }
   // gradebook from a Canvas-style export
   const names = [...expected].map(k => k.split('|')[0]).slice(0, 3);
   const gbText = 'Student,ID,SIS User ID,SIS Login ID,Section,Quiz 1 (101)\r\n    Points Possible,,,,,10\r\n' + names.map((n, i) => `"${n}",${1000 + i},S${i},s${i}@school.edu,Sec 1,8`).join('\r\n') + '\r\nNobody Here,9999,S9,s9,Sec 1,7\r\n';

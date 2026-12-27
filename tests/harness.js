@@ -34,7 +34,9 @@ function open(page, query, opts = {}) {
     act(act, extra) { let sel = `[data-act="${act}"]`; if (extra) for (const [k, v] of Object.entries(extra)) sel += `[data-${k}="${v}"]`; return api.click(sel); },
     has(act, extra) { let sel = `[data-act="${act}"]`; if (extra) for (const [k, v] of Object.entries(extra)) sel += `[data-${k}="${v}"]`; return !!d.querySelector(sel); },
     type(sel, value) { const el = typeof sel === 'string' ? d.querySelector(sel) : sel; if (!el) throw new Error('no field ' + sel); el.value = value; el.dispatchEvent(new w.Event('input', { bubbles: true })); el.dispatchEvent(new w.Event('change', { bubbles: true })); return el; },
-    check(sel, on = true) { const el = typeof sel === 'string' ? d.querySelector(sel) : sel; if (!el) throw new Error('no box ' + sel); el.checked = on; el.dispatchEvent(new w.Event('change', { bubbles: true })); el.dispatchEvent(new w.Event('input', { bubbles: true })); return el; },
+    // for each multiple-choice answer picked: was it the longest option on screen? (run.js uses this)
+    picks: [],
+    check(sel, on = true) { const el = typeof sel === 'string' ? d.querySelector(sel) : sel; if (!el) throw new Error('no box ' + sel); if (el.type === 'radio') { const L = [...d.querySelectorAll('input[type="radio"]')].filter(x => x.name === el.name).map(x => [x, (x.closest('label') || x).textContent.trim().length]); const mine = (L.find(x => x[0] === el) || [0, 0])[1]; if (L.length > 1) api.picks.push({ name: el.name, longest: L.every(x => x[0] === el || x[1] < mine) }); } el.checked = on; el.dispatchEvent(new w.Event('change', { bubbles: true })); el.dispatchEvent(new w.Event('input', { bubbles: true })); return el; },
     select(sel, value) { const el = typeof sel === 'string' ? d.querySelector(sel) : sel; if (!el) throw new Error('no select ' + sel); el.value = value; el.dispatchEvent(new w.Event('change', { bubbles: true })); return el; },
     close() { w.close(); }
   };

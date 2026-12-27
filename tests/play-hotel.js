@@ -9,7 +9,7 @@ function play(level, opts = {}) {
   const good = (opts.profile || 'good') === 'good';
   const g = open('hotel', opts.query || '', opts); const log = []; const pick = Object.assign({}, good ? BEST : WORST, opts.pick || {}); const S = () => g.S();
   const f2 = x => isFinite(x) ? x.toFixed(2) : 'NA';
-  const fill = (bind, v) => { const el = g.q(`[data-bind="${bind}"]`); if (el) g.type(el, v); };
+  const fill = (bind, v) => { const el = g.q(`[data-bind="${bind}"]`); if (el) g.type(el, opts.text && opts.text[bind] || v); };
   if (g.q('#ic-who')) g.type('#ic-who', opts.who || 'Test Student');
   g.act('level', { v: level });
   ['m1', 'm2', 'm3'].forEach(id => { if (g.has('mail', { id })) g.act('mail', { id }); });
@@ -22,7 +22,7 @@ function play(level, opts = {}) {
   opt('#minArrive', def.arrive); opt('#maxLeave', def.leave);
   g.act('lockdef'); assert(S().defApplied, 'definition locked');
   answerTraps(g, pick, log);
-  g.act('open', { id: 'phone' }); g.act('callstart'); g.act('callq', { v: good ? 'open' : 'lead' });
+  g.act('open', { id: 'phone' }); g.act('callstart'); const askText = g.q('.asks').textContent; g.act('callq', { v: good ? 'open' : 'lead' });
   if (g.has('callg', { v: 'yes' })) g.act('callg', { v: good ? 'yes' : 'no' });
   answerTraps(g, pick, log);
   g.act('open', { id: 'lab' });
@@ -92,6 +92,6 @@ function play(level, opts = {}) {
   g.act('mail', { id: 'm8' }); g.check(`input[name="push"][value="${good ? 'a' : 'c'}"]`); g.act('push');
   answerTraps(g, pick, log);
   g.act('mail', { id: 'm9' }); g.act('open', { id: 'debrief' });
-  return { g, score: S().result ? S().result.score : null, log, S: S() };
+  return { g, score: S().result ? S().result.score : null, log, askText, S: S() };
 }
 module.exports = { play };

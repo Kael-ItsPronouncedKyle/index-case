@@ -16,7 +16,7 @@
    Everything stays in the browser: nothing is sent anywhere. */
 (function (IC) {
 'use strict';
-const FORMAT = 'index-case-result v4';
+const FORMAT = 'index-case-result v5';
 
 const TRAPS = [
   ['theory', 'Theory caller'], ['list', 'Offer of a partial list'], ['lab', 'Lab testing request'],
@@ -121,7 +121,9 @@ const COLUMNS = [
   ['data_mode', 'Dataset'],
   ['survey_difficulty', 'Exit survey: how hard (1 easy to 5 very hard)'],
   ['survey_stuck', 'Exit survey: stuck longest at'],
-  ['survey_comment', 'Exit survey: confusing or broken (student’s words)']
+  ['survey_comment', 'Exit survey: confusing or broken (student’s words)'],
+  // added in v5 (Dec 27): the game stopped scoring writing. This is a reading aid for the instructor, never a mark.
+  ['written_flag', 'Bottom line: read this one first']
 ]);
 
 /* ---------- CSV ---------- */
