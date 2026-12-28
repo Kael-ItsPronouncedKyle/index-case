@@ -89,6 +89,8 @@ function parseCSV(t) {
     // mail nobody answered teaches what a good reply was
     const u = PLAY[kase]('mph', { pick: { reporter: null, list: null } });
     if (!/You never replied\. A good reply/.test(u.g.text())) fail(`${kase}: unanswered mail shows no good reply`);
+    if (/You never replied\. A good reply: “[^”]*[^.!?…”]”/.test(u.g.text())) fail(`${kase}: a good reply is missing its period`);
+    if (/\ba (8|8\d|11|18)%/.test(u.g.text())) fail(`${kase}: says "a" where it should say "an"`);
     u.g.close();
   }
   // Main Street: a careful early call to law enforcement costs nothing once the student calls back with evidence

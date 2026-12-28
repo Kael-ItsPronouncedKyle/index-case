@@ -1203,10 +1203,15 @@ function reviewHTML(items) {
 // The line shown when a message was never answered: what a good reply was, and why.
 function unansweredHTML(t) {
   const best = t.opts.reduce((a, b) => b[2] > a[2] ? b : a);
-  return `You never replied. A good reply: “${esc(best[1])}” ${esc(best[4].replace(/^Right\.\s*/, ''))}`;
+  const reply = /[.!?…]$/.test(best[1]) ? best[1] : best[1] + '.';
+  return `You never replied. A good reply: “${esc(reply)}” ${esc(best[4].replace(/^Right\.\s*/, ''))}`;
 }
+// "an 8%", "an 11%", "an 18%", "a 15%"
+const anum = n => (/^8|^1[18]$/.test(String(n)) ? 'an ' : 'a ') + n;
+// An answer choice set inside a sentence: only its first letter drops to lower case.
+const midSentence = t => t ? t[0].toLowerCase() + t.slice(1) : '';
 const NOTE = 'The game doesn’t score what you write. Your review shows a strong answer next to yours, and your instructor can read and mark your words.';
-IC.Written = { NOTE, enough, risk, reviewHTML, unansweredHTML };
+IC.Written = { NOTE, anum, midSentence, enough, risk, reviewHTML, unansweredHTML };
 })(typeof IC !== 'undefined' ? IC : (window.IC = window.IC || {}));
 
 /* Index Case link settings, shared by every case. Load after export.js.
@@ -2265,7 +2270,7 @@ function viewGraph() {
   if (bin) {
     const SH = [['point', 'Point source: everyone exposed at about the same time'], ['continuous', 'Continuing common source: the exposure went on for days or weeks'], ['propagated', 'Propagated: passed from person to person, one incubation period after another']];
     const ME = [['over', 'The exposure was a single event and it’s over, so finish the analysis before advising anyone'], ['ongoing', 'Exposure may still be happening, so act before the analysis is done'], ['spread', 'Guests are passing it to each other, so trace their close contacts']];
-    read = c.readDone ? `<div class="note good">Clipped to the case file: ${esc((SH.find(x => x[0] === c.shape) || ['', c.shape])[1])}; ${esc((ME.find(x => x[0] === c.meaning) || ['', ''])[1].toLowerCase())}. Plotted in ${bin}-day bins.</div>${c.msg ? `<div class="note ${S.pts.curve + S.pts.shape + S.pts.meaning >= 18 ? 'good' : 'warn'}">${c.msg}</div>` : ''}` :
+    read = c.readDone ? `<div class="note good">Clipped to the case file: ${esc((SH.find(x => x[0] === c.shape) || ['', c.shape])[1])}; ${esc(IC.Written.midSentence((ME.find(x => x[0] === c.meaning) || ['', ''])[1]))}. Plotted in ${bin}-day bins.</div>${c.msg ? `<div class="note ${S.pts.curve + S.pts.shape + S.pts.meaning >= 18 ? 'good' : 'warn'}">${c.msg}</div>` : ''}` :
       `<fieldset><legend>Read your curve: what pattern is this?</legend><div style="display:grid;gap:8px">${SH.map(([v, t]) => `<label class="opt"><input type="radio" name="shape" value="${v}" data-bind="curve.shape" ${c.shape === v ? 'checked' : ''}><span>${t}</span></label>`).join('')}</div></fieldset>
       <fieldset><legend>What does that mean for the hotel?</legend><div style="display:grid;gap:8px">${shuffled(ME, 'me').map(([v, t]) => `<label class="opt"><input type="radio" name="meaning" value="${v}" data-bind="curve.meaning" ${c.meaning === v ? 'checked' : ''}><span>${t}</span></label>`).join('')}</div></fieldset>
       ${hint('<p class="small muted" style="margin:0">Legionnaires’ symptoms usually begin 2 to 14 days after exposure. Compare that with how long cases kept starting.</p>')}
@@ -2339,7 +2344,7 @@ function viewTables() {
     const spa = truthExp('spa');
     const veh = `<label style="display:flex;flex-direction:column;gap:6px;font-weight:600">Which exposure is the most likely source?<select data-bind="tab.vehicle" ${T.read ? 'disabled' : ''} style="max-width:260px"><option value="">Choose…</option>${EXPOS.map(([k, n]) => `<option value="${k}" ${T.vehicle === k ? 'selected' : ''}>${n}</option>`).join('')}</select></label>`;
     const ex = ci ? `<fieldset><legend>Which exposures have a 95% CI that excludes 1?</legend><div class="checks">${EXPOS.map(([k, n]) => `<label><input type="checkbox" data-excl="${k}" ${T.excl[k] ? 'checked' : ''} ${T.read ? 'disabled' : ''}>${n}</label>`).join('')}</div></fieldset>` : '';
-    const MO = [['odds', `Cases had about ${f2(spa.or)} times the odds of spa use that controls had.`], ['chance', `Spa users had about a ${Math.round(spa.or)}% chance of getting Legionnaires’ during their stay at the hotel.`], ['count', `About ${f2(spa.or)} times as many cases as controls used the spa in September.`], ['norisk', 'Without attack rates, the table can’t say anything about risk.']];
+    const MO = [['odds', `Cases had about ${f2(spa.or)} times the odds of spa use that controls had.`], ['chance', `Spa users had about ${IC.Written.anum(Math.round(spa.or))}% chance of getting Legionnaires’ during their stay at the hotel.`], ['count', `About ${f2(spa.or)} times as many cases as controls used the spa in September.`], ['norisk', 'Without attack rates, the table can’t say anything about risk.']];
     const mean = `<fieldset><legend>What does the spa’s odds ratio of ${f2(spa.or)} mean?</legend><div style="display:grid;gap:8px">${shuffled(MO, 'mo').map(([v, t]) => `<label class="opt"><input type="radio" name="mean" value="${v}" data-bind="tab.mean" ${T.mean === v ? 'checked' : ''} ${T.read ? 'disabled' : ''}><span>${esc(t)}</span></label>`).join('')}</div></fieldset>`;
     reading = `<section class="food" style="padding:16px;display:flex;flex-direction:column;gap:12px"><div><span class="eyebrow">Read the table</span><h2 style="font-size:20px;margin-top:4px">What does it say?</h2></div>${veh}${ex}${mean}
       ${T.rmsg ? `<div class="note ${S.pts.vehicle + S.pts.excl + S.pts.mean >= 9 ? 'good' : 'warn'}">${T.rmsg}</div>` : ''}

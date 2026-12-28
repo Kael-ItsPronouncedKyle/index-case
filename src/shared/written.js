@@ -35,8 +35,13 @@ function reviewHTML(items) {
 // The line shown when a message was never answered: what a good reply was, and why.
 function unansweredHTML(t) {
   const best = t.opts.reduce((a, b) => b[2] > a[2] ? b : a);
-  return `You never replied. A good reply: “${esc(best[1])}” ${esc(best[4].replace(/^Right\.\s*/, ''))}`;
+  const reply = /[.!?…]$/.test(best[1]) ? best[1] : best[1] + '.';
+  return `You never replied. A good reply: “${esc(reply)}” ${esc(best[4].replace(/^Right\.\s*/, ''))}`;
 }
+// "an 8%", "an 11%", "an 18%", "a 15%"
+const anum = n => (/^8|^1[18]$/.test(String(n)) ? 'an ' : 'a ') + n;
+// An answer choice set inside a sentence: only its first letter drops to lower case.
+const midSentence = t => t ? t[0].toLowerCase() + t.slice(1) : '';
 const NOTE = 'The game doesn’t score what you write. Your review shows a strong answer next to yours, and your instructor can read and mark your words.';
-IC.Written = { NOTE, enough, risk, reviewHTML, unansweredHTML };
+IC.Written = { NOTE, anum, midSentence, enough, risk, reviewHTML, unansweredHTML };
 })(typeof IC !== 'undefined' ? IC : (window.IC = window.IC || {}));
